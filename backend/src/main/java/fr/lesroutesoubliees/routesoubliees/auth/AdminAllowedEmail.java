@@ -2,13 +2,19 @@ package fr.lesroutesoubliees.routesoubliees.auth;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 @Entity
@@ -27,6 +33,15 @@ class AdminAllowedEmail {
 	@Column(nullable = false)
 	private boolean active;
 
+	@Column(name = "general_admin", nullable = false)
+	private boolean generalAdmin;
+
+	@ElementCollection
+	@CollectionTable(name = "admin_section_grants", joinColumns = @JoinColumn(name = "admin_id"))
+	@Column(name = "section", nullable = false, length = 32)
+	@Enumerated(EnumType.STRING)
+	private Set<AdminSection> sections = EnumSet.noneOf(AdminSection.class);
+
 	@Column(name = "created_at", nullable = false)
 	private OffsetDateTime createdAt;
 
@@ -36,11 +51,12 @@ class AdminAllowedEmail {
 	protected AdminAllowedEmail() {
 	}
 
-	AdminAllowedEmail(String email, String label) {
+	AdminAllowedEmail(String email, String label, AdminAccess access) {
 		this.id = UUID.randomUUID();
 		this.email = email;
 		this.label = label;
 		this.active = true;
+		grant(access);
 	}
 
 	UUID id() {
@@ -59,6 +75,14 @@ class AdminAllowedEmail {
 		return active;
 	}
 
+	AdminAccess access() {
+		return new AdminAccess(generalAdmin, sections);
+	}
+
+	boolean activeGeneral() {
+		return active && generalAdmin;
+	}
+
 	OffsetDateTime createdAt() {
 		return createdAt;
 	}
@@ -67,9 +91,17 @@ class AdminAllowedEmail {
 		return updatedAt;
 	}
 
-	void update(String label, boolean active) {
+	void update(String label, boolean active, AdminAccess access) {
 		this.label = label;
 		this.active = active;
+		grant(access);
+		updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+	}
+
+	private void grant(AdminAccess access) {
+		generalAdmin = access.general();
+		sections.retainAll(access.sections());
+		sections.addAll(access.sections());
 	}
 
 	@PrePersist
@@ -77,10 +109,5 @@ class AdminAllowedEmail {
 		var now = OffsetDateTime.now(ZoneOffset.UTC);
 		createdAt = now;
 		updatedAt = now;
-	}
-
-	@PreUpdate
-	void preUpdate() {
-		updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
 	}
 }

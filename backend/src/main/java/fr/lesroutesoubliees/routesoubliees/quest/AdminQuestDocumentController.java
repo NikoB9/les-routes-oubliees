@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 
 /**
  * Documents d'organisation d'une quete.
@@ -31,11 +33,12 @@ import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
  * s'appliquerait avant lui et produirait une reponse moins precise, voire un 500 si elle passait
  * par le proxy de validation.
  *
- * <p>Aucune regle de securite n'est declaree : {@code /api/admin/**} exige deja le role
- * administrateur, l'appartenance a la liste blanche et le jeton CSRF pour les ecritures.
+ * <p>Seule la section est declaree : {@code /api/admin/**} exige deja le role administrateur,
+ * l'appartenance a la liste blanche et le jeton CSRF pour les ecritures.
  */
 @RestController
 @RequestMapping("/api/admin/quest-tabs/{code}/documents")
+@RequiresAdminSection(AdminSection.NOTEBOOK)
 class AdminQuestDocumentController {
 
 	private final AdminQuestDocumentService documents;

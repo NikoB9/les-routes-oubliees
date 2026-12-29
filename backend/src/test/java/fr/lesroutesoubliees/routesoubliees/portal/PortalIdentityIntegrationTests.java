@@ -54,8 +54,8 @@ class PortalIdentityIntegrationTests {
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 		jdbc.update("delete from portal_identities where normalized_email like 'portal-test-%@example.invalid'");
 		jdbc.update("""
-			insert into admin_allowed_emails(id, email, label, active, created_at, updated_at)
-			values (?, 'portal-admin@example.invalid', 'Portal test admin', true, now(), now())
+			insert into admin_allowed_emails(id, email, label, active, general_admin, created_at, updated_at)
+			values (?, 'portal-admin@example.invalid', 'Portal test admin', true, true, now(), now())
 			on conflict (email) do update
 			set active = true, updated_at = now()
 			""", UUID.randomUUID());

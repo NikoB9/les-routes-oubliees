@@ -3,6 +3,7 @@ package fr.lesroutesoubliees.routesoubliees.auth;
 import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -45,11 +46,20 @@ public class AdminAllowlistService {
 			.orElse(false);
 	}
 
+	/** Droits de l'administrateur, vides s'il est inconnu ou inactif. */
+	@Transactional(readOnly = true)
+	Optional<AdminAccess> activeAccess(String email) {
+		return normalizeEmail(email)
+			.flatMap(repository::findByEmail)
+			.filter(AdminAllowedEmail::active)
+			.map(AdminAllowedEmail::access);
+	}
+
 	@Transactional
 	public void bootstrapAdmin(String email) {
 		normalizeEmail(email)
 			.filter((normalized) -> repository.findByEmail(normalized).isEmpty())
-			.ifPresent((normalized) -> repository.save(new AdminAllowedEmail(normalized, "Bootstrap admin")));
+			.ifPresent((normalized) -> repository.save(new AdminAllowedEmail(normalized, "Bootstrap admin", AdminAccess.GENERAL)));
 	}
 
 	@Transactional(readOnly = true)
@@ -73,25 +83,28 @@ public class AdminAllowlistService {
 	public AdminAllowedEmailResponse createAllowedEmail(AdminAllowedEmailCreateRequest request, String actorEmail) {
 		var email = normalizeEmail(request.email())
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email administrateur invalide."));
+		var access = requestedAccess(request.general(), request.sections());
 		if (repository.existsByEmail(email)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Cet email administrateur existe déjà.");
 		}
-		var allowedEmail = repository.save(new AdminAllowedEmail(email, normalizeLabel(request.label())));
+		var allowedEmail = repository.save(new AdminAllowedEmail(email, normalizeLabel(request.label()), access));
 		audit.record(actorEmail, "ADMIN_ALLOWED_EMAIL_CREATED", "ADMIN_ALLOWED_EMAIL", allowedEmail.id().toString(),
-			"Email administrateur ajoute");
+			"Email administrateur ajouté : " + access.auditLabel());
 		return AdminAllowedEmailResponse.from(allowedEmail);
 	}
 
 	@Transactional
 	public AdminAllowedEmailResponse updateAllowedEmail(UUID id, AdminAllowedEmailUpdateRequest request, String actorEmail) {
+		var access = requestedAccess(request.general(), request.sections());
 		repository.lockAll();
 		var allowedEmail = findAllowedEmail(id);
-		if (allowedEmail.active() && !request.active() && repository.countByActiveTrue() <= 1) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Le dernier administrateur actif ne peut pas être désactivé.");
+		if (!(request.active() && access.general()) && isLastActiveGeneral(allowedEmail)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"Le dernier administrateur général actif ne peut être ni désactivé ni limité.");
 		}
-		allowedEmail.update(normalizeLabel(request.label()), request.active());
+		allowedEmail.update(normalizeLabel(request.label()), request.active(), access);
 		audit.record(actorEmail, "ADMIN_ALLOWED_EMAIL_UPDATED", "ADMIN_ALLOWED_EMAIL", allowedEmail.id().toString(),
-			"Email administrateur mis à jour");
+			"Email administrateur mis à jour : " + access.auditLabel());
 		return AdminAllowedEmailResponse.from(allowedEmail);
 	}
 
@@ -99,12 +112,30 @@ public class AdminAllowlistService {
 	public void deleteAllowedEmail(UUID id, String actorEmail) {
 		repository.lockAll();
 		var allowedEmail = findAllowedEmail(id);
-		if (allowedEmail.active() && repository.countByActiveTrue() <= 1) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "Le dernier administrateur actif ne peut pas être supprimé.");
+		if (isLastActiveGeneral(allowedEmail)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"Le dernier administrateur général actif ne peut pas être supprimé.");
 		}
 		repository.delete(allowedEmail);
 		audit.record(actorEmail, "ADMIN_ALLOWED_EMAIL_DELETED", "ADMIN_ALLOWED_EMAIL", id.toString(),
 			"Email administrateur supprimé");
+	}
+
+	/** A appeler sous {@code lockAll()} : le decompte doit rester vrai jusqu'a l'ecriture. */
+	private boolean isLastActiveGeneral(AdminAllowedEmail allowedEmail) {
+		return allowedEmail.activeGeneral() && repository.countByActiveTrueAndGeneralAdminTrue() <= 1;
+	}
+
+	private AdminAccess requestedAccess(boolean general, Set<AdminSection> sections) {
+		if (general && !sections.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+				"Un administrateur général a déjà accès à toutes les sections.");
+		}
+		if (!general && sections.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+				"Un administrateur limité doit avoir au moins une section.");
+		}
+		return new AdminAccess(general, sections);
 	}
 
 	private AdminAllowedEmail findAllowedEmail(UUID id) {

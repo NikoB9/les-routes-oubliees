@@ -15,10 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 
 @Validated
 @RestController
 @RequestMapping("/api/admin/quest-tabs")
+@RequiresAdminSection(AdminSection.NOTEBOOK)
 class AdminQuestController {
 
 	private final AdminQuestService quests;

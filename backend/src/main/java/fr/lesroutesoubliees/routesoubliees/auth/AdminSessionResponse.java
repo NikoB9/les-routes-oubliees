@@ -1,4 +1,11 @@
 package fr.lesroutesoubliees.routesoubliees.auth;
 
-public record AdminSessionResponse(boolean authenticated, String email) {
+import java.util.List;
+
+public record AdminSessionResponse(
+	boolean authenticated,
+	String email,
+	boolean general,
+	List<AdminSection> sections
+) {
 }

@@ -1,5 +1,7 @@
 package fr.lesroutesoubliees.routesoubliees.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.empty;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -12,10 +14,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -54,8 +59,8 @@ class AdminAllowedEmailIntegrationTests {
 		allowedEmails.findAllByOrderByCreatedAtDesc().stream()
 			.filter((email) -> email.email().startsWith("lot9-"))
 			.forEach(allowedEmails::delete);
-		if (allowedEmails.countByActiveTrue() == 0) {
-			allowedEmails.save(new AdminAllowedEmail("admin@example.invalid", "Test admin"));
+		if (allowedEmails.countByActiveTrueAndGeneralAdminTrue() == 0) {
+			allowedEmails.save(new AdminAllowedEmail("admin@example.invalid", "Test admin", AdminAccess.GENERAL));
 		}
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 	}
@@ -77,12 +82,16 @@ class AdminAllowedEmailIntegrationTests {
 				.content("""
 					{
 					  "email": "%s",
-					  "label": "Responsable"
+					  "label": "Responsable",
+					  "general": false,
+					  "sections": ["LEDGER", "HOME"]
 					}
 					""".formatted(email)))
 			.andExpect(status().isCreated())
 			.andExpect(jsonPath("$.email").value(email.toLowerCase()))
 			.andExpect(jsonPath("$.active").value(true))
+			.andExpect(jsonPath("$.general").value(false))
+			.andExpect(jsonPath("$.sections", contains("HOME", "LEDGER")))
 			.andReturn();
 
 		var id = idFrom(result);
@@ -91,7 +100,8 @@ class AdminAllowedEmailIntegrationTests {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$[0].action").value("ADMIN_ALLOWED_EMAIL_CREATED"))
 			.andExpect(jsonPath("$[0].entityType").value("ADMIN_ALLOWED_EMAIL"))
-			.andExpect(jsonPath("$[0].actorEmail").value("admin@example.invalid"));
+			.andExpect(jsonPath("$[0].actorEmail").value("admin@example.invalid"))
+			.andExpect(jsonPath("$[0].summary").value("Email administrateur ajouté : accès limité (HOME, LEDGER)"));
 
 		mvc.perform(put("/api/admin/allowed-emails/" + id)
 				.with(user("admin@example.invalid").roles("ADMIN"))
@@ -100,32 +110,31 @@ class AdminAllowedEmailIntegrationTests {
 				.content("""
 					{
 					  "label": "Responsable secondaire",
-					  "active": false
+					  "active": false,
+					  "general": false,
+					  "sections": ["MAP", "HOME"]
 					}
 					"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.label").value("Responsable secondaire"))
-			.andExpect(jsonPath("$.active").value(false));
+			.andExpect(jsonPath("$.active").value(false))
+			.andExpect(jsonPath("$.sections", contains("HOME", "MAP")));
 
 		mvc.perform(get("/api/admin/allowed-emails").with(user("admin@example.invalid").roles("ADMIN")))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$", not(empty())));
+			.andExpect(jsonPath("$", not(empty())))
+			.andExpect(jsonPath("$[?(@.id == '%s')].sections[*]".formatted(id), contains("HOME", "MAP")));
 	}
 
 	@Test
-	void refusesToDeactivateOrDeleteTheLastActiveAdministrator() throws Exception {
+	void refusesToDeactivateDemoteOrDeleteTheLastActiveGeneralAdministrator() throws Exception {
+		// Un administrateur limite actif et un general inactif ne comptent ni l'un ni l'autre.
 		allowedEmails.findAllByOrderByCreatedAtDesc().stream()
-			.filter(AdminAllowedEmail::active)
-			.skip(1)
-			.forEach((email) -> {
-				email.update(email.label(), false);
-				allowedEmails.save(email);
-			});
-		var id = allowedEmails.findAllByOrderByCreatedAtDesc().stream()
-			.filter(AdminAllowedEmail::active)
-			.findFirst()
-			.orElseThrow()
-			.id();
+			.filter((email) -> !email.email().equals("admin@example.invalid"))
+			.forEach((email) -> email.update(email.label(), false, AdminAccess.GENERAL));
+		allowedEmails.save(new AdminAllowedEmail("lot9-limited@example.invalid", "Limité",
+			new AdminAccess(false, Set.of(AdminSection.HOME))));
+		var id = allowedEmails.findByEmail("admin@example.invalid").orElseThrow().id();
 
 		mvc.perform(put("/api/admin/allowed-emails/" + id)
 				.with(user("admin@example.invalid").roles("ADMIN"))
@@ -134,7 +143,23 @@ class AdminAllowedEmailIntegrationTests {
 				.content("""
 					{
 					  "label": "Bootstrap admin",
-					  "active": false
+					  "active": false,
+					  "general": true,
+					  "sections": []
+					}
+					"""))
+			.andExpect(status().isConflict());
+
+		mvc.perform(put("/api/admin/allowed-emails/" + id)
+				.with(user("admin@example.invalid").roles("ADMIN"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{
+					  "label": "Bootstrap admin",
+					  "active": true,
+					  "general": false,
+					  "sections": ["HOME"]
 					}
 					"""))
 			.andExpect(status().isConflict());
@@ -143,6 +168,67 @@ class AdminAllowedEmailIntegrationTests {
 				.with(user("admin@example.invalid").roles("ADMIN"))
 				.with(csrf()))
 			.andExpect(status().isConflict());
+
+		mvc.perform(get("/api/admin/me").with(user("admin@example.invalid").roles("ADMIN")))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.general").value(true));
+	}
+
+	@Test
+	void letsAGeneralAdministratorStepDownWhenAnotherOneRemains() throws Exception {
+		var other = allowedEmails.save(new AdminAllowedEmail("lot9-general@example.invalid", "Second", AdminAccess.GENERAL));
+
+		mvc.perform(put("/api/admin/allowed-emails/" + other.id())
+				.with(user("admin@example.invalid").roles("ADMIN"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"label": "Second", "active": true, "general": false, "sections": ["RADAR"]}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.general").value(false))
+			.andExpect(jsonPath("$.sections", contains("RADAR")));
+
+		mvc.perform(delete("/api/admin/allowed-emails/" + other.id())
+				.with(user("admin@example.invalid").roles("ADMIN"))
+				.with(csrf()))
+			.andExpect(status().isNoContent());
+	}
+
+	/** Un client reste sur l'ancien contrat ne doit jamais retrograder ni promouvoir en silence. */
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"",
+		", \"sections\": [\"HOME\"]",
+		", \"general\": false",
+		", \"general\": true",
+		", \"general\": null, \"sections\": [\"HOME\"]",
+		", \"general\": false, \"sections\": null",
+		", \"general\": false, \"sections\": []",
+		", \"general\": false, \"sections\": [null]",
+		", \"general\": false, \"sections\": [\"DASHBOARD\"]",
+		", \"general\": true, \"sections\": [\"HOME\"]"
+	})
+	void refusesAnIncompleteOrIncoherentAccessLevel(String access) throws Exception {
+		var target = allowedEmails.save(new AdminAllowedEmail("lot9-target@example.invalid", "Cible", AdminAccess.GENERAL));
+
+		mvc.perform(put("/api/admin/allowed-emails/" + target.id())
+				.with(user("admin@example.invalid").roles("ADMIN"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"label\": \"Cible\", \"active\": true%s}".formatted(access)))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/admin/allowed-emails")
+				.with(user("admin@example.invalid").roles("ADMIN"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\": \"lot9-new@example.invalid\", \"label\": null%s}".formatted(access)))
+			.andExpect(status().isBadRequest());
+
+		mvc.perform(get("/api/admin/me").with(user("lot9-target@example.invalid").roles("ADMIN")))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.general").value(true));
+		assertThat(allowedEmails.existsByEmail("lot9-new@example.invalid")).isFalse();
 	}
 
 	@Test

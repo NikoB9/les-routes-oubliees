@@ -123,8 +123,8 @@ class CloudflareAccessAuthorizationIntegrationTests {
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 		jdbc.update("delete from admin_allowed_emails where email = ?", ADMIN_EMAIL);
 		jdbc.update("""
-			insert into admin_allowed_emails(id, email, label, active, created_at, updated_at)
-			values (?, ?, 'Eclaireur de test', true, now(), now())
+			insert into admin_allowed_emails(id, email, label, active, general_admin, created_at, updated_at)
+			values (?, ?, 'Eclaireur de test', true, true, now(), now())
 			""", UUID.randomUUID(), ADMIN_EMAIL);
 	}
 
