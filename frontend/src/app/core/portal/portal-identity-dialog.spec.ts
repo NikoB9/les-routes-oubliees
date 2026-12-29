@@ -2,6 +2,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { ViewAsStore, ViewedPerson } from '../view-as/view-as.store';
 import { PortalIdentityStore } from './portal-identity.store';
 import { PortalAdventurerChoice, PortalMe } from './portal.models';
 import { PortalIdentityDialogComponent } from './portal-identity-dialog';
@@ -9,6 +10,8 @@ import { PortalIdentityDialogComponent } from './portal-identity-dialog';
 describe('PortalIdentityDialogComponent', () => {
   let fixture: ComponentFixture<PortalIdentityDialogComponent>;
   let portal: WritableSignal<PortalMe | null>;
+  const viewedPerson = signal<ViewedPerson | null>(null);
+  const leave = vi.fn();
   let confirmingAdventurer: WritableSignal<PortalAdventurerChoice | null>;
   let askAssignment: ReturnType<typeof vi.fn>;
   let cancelAssignment: ReturnType<typeof vi.fn>;
@@ -48,6 +51,7 @@ describe('PortalIdentityDialogComponent', () => {
           { path: '', component: PortalIdentityDialogComponent },
           { path: 'admin', component: PortalIdentityDialogComponent },
         ]),
+        { provide: ViewAsStore, useValue: { person: viewedPerson, leave } },
         {
           provide: PortalIdentityStore,
           useValue: {
@@ -79,6 +83,17 @@ describe('PortalIdentityDialogComponent', () => {
     );
     expect(identityDialog().querySelector('.choice-button')?.textContent).toContain('Aurelune');
     expect(identityDialog().querySelector('.guest-button')).toBeNull();
+  });
+
+  it('lets an administrator acting as someone else leave the mandatory dialog', () => {
+    expect(identityDialog().textContent).not.toContain('Revenir à mon compte');
+    viewedPerson.set({ id: 'person-1', name: 'Sorne' });
+    fixture.detectChanges();
+
+    expect(identityDialog().textContent).toContain('à la place de Sorne');
+    identityDialog().querySelector<HTMLButtonElement>('button.secondary')?.click();
+    expect(leave).toHaveBeenCalledOnce();
+    viewedPerson.set(null);
   });
 
   it('places the initial focus inside the dialog', () => {

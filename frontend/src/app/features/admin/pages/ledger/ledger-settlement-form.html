@@ -1,0 +1,89 @@
+<form
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+  novalidate
+  aria-labelledby="ledger-settlement-form-title"
+>
+  <h3 id="ledger-settlement-form-title">Inscrire un autre remboursement</h3>
+  <p class="field-hint">Tous les champs sont obligatoires.</p>
+
+  <div class="field-row">
+    <div class="field">
+      <label for="ledger-settlement-from">Qui rembourse</label>
+      <select
+        id="ledger-settlement-from"
+        required
+        formControlName="from"
+        [attr.aria-invalid]="errors().from ? 'true' : null"
+        [attr.aria-describedby]="errors().from ? 'ledger-settlement-from-error' : null"
+      >
+        <option value="">Choisir…</option>
+        @for (participant of participants(); track participant.id) {
+          <option [value]="participant.id">
+            {{ participant | participantLabel }}
+          </option>
+        }
+      </select>
+      @if (errors().from; as error) {
+        <p id="ledger-settlement-from-error" class="field-error">{{ error }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="ledger-settlement-to">Qui est remboursé</label>
+      <select
+        id="ledger-settlement-to"
+        required
+        formControlName="to"
+        [attr.aria-invalid]="errors().to ? 'true' : null"
+        [attr.aria-describedby]="errors().to ? 'ledger-settlement-to-error' : null"
+      >
+        <option value="">Choisir…</option>
+        @for (participant of participants(); track participant.id) {
+          <option [value]="participant.id">
+            {{ participant | participantLabel }}
+          </option>
+        }
+      </select>
+      @if (errors().to; as error) {
+        <p id="ledger-settlement-to-error" class="field-error">{{ error }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="ledger-settlement-amount">Montant remboursé en euros</label>
+      <input
+        id="ledger-settlement-amount"
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        required
+        formControlName="amount"
+        [attr.aria-invalid]="errors().amount ? 'true' : null"
+        [attr.aria-describedby]="errors().amount ? 'ledger-settlement-amount-error' : null"
+      />
+      @if (errors().amount; as error) {
+        <p id="ledger-settlement-amount-error" class="field-error">{{ error }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="ledger-settlement-date">Date du remboursement</label>
+      <input
+        id="ledger-settlement-date"
+        type="date"
+        required
+        formControlName="settledOn"
+        [attr.aria-invalid]="errors().settledOn ? 'true' : null"
+        [attr.aria-describedby]="errors().settledOn ? 'ledger-settlement-date-error' : null"
+      />
+      @if (errors().settledOn; as error) {
+        <p id="ledger-settlement-date-error" class="field-error">{{ error }}</p>
+      }
+    </div>
+  </div>
+
+  <div class="button-row">
+    <button type="submit" [disabled]="locked()">Inscrire le remboursement</button>
+  </div>
+</form>

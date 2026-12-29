@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 import fr.lesroutesoubliees.routesoubliees.shared.security.CloudflareAccessPrincipal;
 
 @RestController
@@ -66,6 +68,7 @@ class PortalController {
 
 @RestController
 @RequestMapping("/api/admin/portal-identities")
+@RequiresAdminSection(AdminSection.PORTAL)
 class AdminPortalIdentityController {
 
 	private final PortalIdentityService identities;

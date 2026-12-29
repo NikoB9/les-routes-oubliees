@@ -16,11 +16,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 import jakarta.validation.Valid;
 
 @Validated
 @RestController
 @RequestMapping("/api/admin")
+@RequiresAdminSection(AdminSection.MAP)
 class AdminMapController {
 
 	private final AdminMapService maps;

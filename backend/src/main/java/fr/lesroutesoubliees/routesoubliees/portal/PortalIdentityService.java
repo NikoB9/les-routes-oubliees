@@ -66,6 +66,7 @@ public class PortalIdentityService {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Cet aventurier vient d'etre choisi.", exception);
 		}
 		LOGGER.info("Identite portail {} attribuee en mode {}.", identity.id(), PortalAccessMode.ADVENTURER);
+		auditChoiceMadeForAnother(principal, identity.id());
 		return me(principal);
 	}
 
@@ -84,6 +85,7 @@ public class PortalIdentityService {
 			where id = ? and access_mode = 'UNASSIGNED'
 			""", now(), now(), identity.id());
 		LOGGER.info("Identite portail {} attribuee en mode {}.", identity.id(), PortalAccessMode.GUEST);
+		auditChoiceMadeForAnother(principal, identity.id());
 		return me(principal);
 	}
 
@@ -107,6 +109,12 @@ public class PortalIdentityService {
 	@Transactional(readOnly = true)
 	public Optional<UUID> findIdentityId(CloudflareAccessPrincipal principal) {
 		return findBySubject(principal.subject()).map(PortalIdentity::id);
+	}
+
+	/** Aventurier choisi par ce principal ; vide pour un invite ou avant tout choix. */
+	@Transactional(readOnly = true)
+	public Optional<UUID> findAdventurerId(CloudflareAccessPrincipal principal) {
+		return findBySubject(principal.subject()).map(PortalIdentity::adventurerId);
 	}
 
 	@Transactional(readOnly = true)
@@ -166,6 +174,14 @@ public class PortalIdentityService {
 			.filter(identity -> identity.id().equals(id))
 			.findFirst()
 			.orElseThrow();
+	}
+
+	/** Le choix d'un joueur n'est pas audite ; celui qu'un administrateur fait a sa place doit l'etre. */
+	private void auditChoiceMadeForAnother(CloudflareAccessPrincipal principal, UUID identityId) {
+		if (principal.impersonated()) {
+			audit.record(principal.email(), "PORTAL_IDENTITY_ASSIGNMENT_UPDATED", "PORTAL_IDENTITY",
+				identityId.toString(), "Personnage choisi a la place de l'utilisateur");
+		}
 	}
 
 	private PortalIdentity ensureIdentity(CloudflareAccessPrincipal principal) {

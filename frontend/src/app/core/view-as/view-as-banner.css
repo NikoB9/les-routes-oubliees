@@ -1,0 +1,48 @@
+/* Collé en bas de l'écran : l'en-tête et la barre latérale occupent déjà le haut. */
+:host {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 40;
+  display: block;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  border-top: 3px solid #f1c76d;
+  background: #651b14;
+  color: #fff;
+}
+
+p {
+  flex: 1 1 14rem;
+  margin: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  background: #fff;
+  color: #211914;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #f1c76d;
+  outline-offset: 3px;
+}
+
+@media (max-width: 767px) {
+  :host {
+    inset-block-end: calc(4rem + env(safe-area-inset-bottom));
+  }
+}

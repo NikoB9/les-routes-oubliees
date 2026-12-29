@@ -1,21 +1,35 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { LoadingIndicatorComponent } from '../../../../shared/components/loading-indicator/loading-indicator';
 import { AdminAllowedEmail, AdminAllowedEmailUpdate } from '../../admin-api.models';
 import { AdminApiService } from '../../admin-api.service';
+import { grantableAdminTabs } from '../../admin-tabs';
+import {
+  AdminAccessFieldsComponent,
+  AdminAccessForm,
+  createAdminAccessForm,
+  readAdminAccess,
+} from '../../shared/admin-access-fields/admin-access-fields';
 import { AdminConfirmationDialogComponent } from '../../shared/admin-confirmation-dialog/admin-confirmation-dialog';
+import { problemDetail } from '../../shared/problem-detail';
 
 type LoadState = 'loading' | 'ready' | 'error';
+type AdministratorForm = FormGroup<{ label: FormControl<string>; access: AdminAccessForm }>;
 
 const ADMINISTRATOR_ERROR_GENERIC =
-  "Impossible de traiter les administrateurs autorisés. Vérifiez l'email et l'invariant du dernier administrateur actif.";
-const ADMINISTRATOR_ERROR_REQUIRED_EMAIL = "L'adresse email de l'administrateur est obligatoire.";
+  "Impossible de traiter les administrateurs autorisés. Vérifiez l'email et gardez au moins un administrateur général actif.";
+const ADMINISTRATOR_ERROR_INVALID_FORM =
+  "Le formulaire contient des erreurs. Corrigez l'email, le libellé ou les onglets signalés.";
 
 @Component({
   selector: 'app-admin-administrators-page',
-  imports: [LoadingIndicatorComponent, ReactiveFormsModule, AdminConfirmationDialogComponent],
+  imports: [
+    AdminAccessFieldsComponent,
+    AdminConfirmationDialogComponent,
+    LoadingIndicatorComponent,
+    ReactiveFormsModule,
+  ],
   templateUrl: './administrators-page.html',
   styleUrls: ['../../shared/admin-page-base.css', './administrators-page.css'],
 })
@@ -23,7 +37,7 @@ export class AdminAdministratorsPage {
   private readonly adminApi = inject(AdminApiService);
   private readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummary');
   private readonly deleteDialog = viewChild.required<AdminConfirmationDialogComponent>('deleteDialog');
-  private readonly labelControls = new Map<string, FormControl<string>>();
+  private readonly administratorForms = new Map<string, AdministratorForm>();
 
   protected readonly loadState = signal<LoadState>('loading');
   protected readonly allowedEmails = signal<AdminAllowedEmail[]>([]);
@@ -39,6 +53,7 @@ export class AdminAdministratorsPage {
       nonNullable: true,
       validators: [Validators.maxLength(120)],
     }),
+    access: createAdminAccessForm(),
   });
 
   constructor() {
@@ -53,7 +68,7 @@ export class AdminAdministratorsPage {
   protected createAllowedEmail() {
     this.createForm.markAllAsTouched();
     if (this.createForm.invalid) {
-      this.showError(ADMINISTRATOR_ERROR_REQUIRED_EMAIL);
+      this.showError(ADMINISTRATOR_ERROR_INVALID_FORM);
       return;
     }
 
@@ -62,43 +77,49 @@ export class AdminAdministratorsPage {
       .createAllowedEmail({
         email: value.email.trim(),
         label: value.label.trim() || null,
+        ...readAdminAccess(this.createForm.controls.access),
       })
       .subscribe({
         next: (created) => {
           this.allowedEmails.update((items) => [created, ...items]);
-          this.labelControls.set(
-            created.id,
-            new FormControl(created.label ?? '', {
-              nonNullable: true,
-              validators: [Validators.maxLength(120)],
-            }),
-          );
-          this.createForm.reset({ email: '', label: '' });
+          this.administratorForms.set(created.id, this.buildForm(created));
+          this.createForm.reset();
           this.saved.set(true);
           this.errorMessage.set('');
         },
-        error: (error: unknown) => this.showError(this.problemDetail(error)),
+        error: (error: unknown) => this.showError(problemDetail(error, ADMINISTRATOR_ERROR_GENERIC)),
       });
   }
 
-  protected labelControl(id: string): FormControl<string> {
-    const control = this.labelControls.get(id);
-    if (!control) {
-      throw new Error(`Contrôle de libellé introuvable pour ${id}`);
+  protected administratorForm(id: string): AdministratorForm {
+    const form = this.administratorForms.get(id);
+    if (!form) {
+      throw new Error(`Formulaire introuvable pour ${id}`);
     }
-    return control;
+    return form;
   }
 
-  protected updateAllowedEmailLabel(allowedEmail: AdminAllowedEmail) {
-    const control = this.labelControl(allowedEmail.id);
-    control.markAsTouched();
-    if (control.invalid) {
-      this.showError('Le libellé interne ne peut pas dépasser 120 caractères.');
+  protected accessSummary(allowedEmail: AdminAllowedEmail): string {
+    if (allowedEmail.general) {
+      return 'administrateur général';
+    }
+    const labels = grantableAdminTabs
+      .filter((tab) => allowedEmail.sections.includes(tab.section))
+      .map((tab) => tab.label);
+    return `accès limité : ${labels.join(', ')}`;
+  }
+
+  protected saveAdministrator(allowedEmail: AdminAllowedEmail) {
+    const form = this.administratorForm(allowedEmail.id);
+    form.markAllAsTouched();
+    if (form.invalid) {
+      this.showError(ADMINISTRATOR_ERROR_INVALID_FORM);
       return;
     }
     this.updateAllowedEmail(allowedEmail, {
-      label: control.value.trim() || null,
+      label: form.controls.label.value.trim() || null,
       active: allowedEmail.active,
+      ...readAdminAccess(form.controls.access),
     });
   }
 
@@ -106,6 +127,8 @@ export class AdminAdministratorsPage {
     this.updateAllowedEmail(allowedEmail, {
       label: allowedEmail.label,
       active: !allowedEmail.active,
+      general: allowedEmail.general,
+      sections: allowedEmail.sections,
     });
   }
 
@@ -125,11 +148,11 @@ export class AdminAdministratorsPage {
     this.adminApi.deleteAllowedEmail(allowedEmail.id).subscribe({
       next: () => {
         this.allowedEmails.update((items) => items.filter((item) => item.id !== allowedEmail.id));
-        this.labelControls.delete(allowedEmail.id);
+        this.administratorForms.delete(allowedEmail.id);
         this.saved.set(true);
         this.errorMessage.set('');
       },
-      error: (error: unknown) => this.showError(this.problemDetail(error)),
+      error: (error: unknown) => this.showError(problemDetail(error, ADMINISTRATOR_ERROR_GENERIC)),
     });
   }
 
@@ -137,54 +160,51 @@ export class AdminAdministratorsPage {
     this.adminApi.listAllowedEmails().subscribe({
       next: (allowedEmails) => {
         this.allowedEmails.set(allowedEmails);
-        this.rebuildLabelControls(allowedEmails);
+        this.rebuildForms(allowedEmails);
         this.loadState.set('ready');
         this.errorMessage.set('');
       },
       error: (error: unknown) => {
         this.loadState.set('error');
-        this.showError(this.problemDetail(error));
+        this.showError(problemDetail(error, ADMINISTRATOR_ERROR_GENERIC));
       },
     });
   }
 
-  private rebuildLabelControls(allowedEmails: AdminAllowedEmail[]) {
-    this.labelControls.clear();
+  private rebuildForms(allowedEmails: AdminAllowedEmail[]) {
+    this.administratorForms.clear();
     for (const allowedEmail of allowedEmails) {
-      this.labelControls.set(
-        allowedEmail.id,
-        new FormControl(allowedEmail.label ?? '', {
-          nonNullable: true,
-          validators: [Validators.maxLength(120)],
-        }),
-      );
+      this.administratorForms.set(allowedEmail.id, this.buildForm(allowedEmail));
     }
   }
 
-  private updateAllowedEmail(allowedEmail: AdminAllowedEmail, payload: AdminAllowedEmailUpdate) {
+  private buildForm(allowedEmail: AdminAllowedEmail): AdministratorForm {
+    return new FormGroup({
+      label: new FormControl(allowedEmail.label ?? '', {
+        nonNullable: true,
+        validators: [Validators.maxLength(120)],
+      }),
+      access: createAdminAccessForm(allowedEmail),
+    });
+  }
+
+  private updateAllowedEmail(
+    allowedEmail: AdminAllowedEmail,
+    changes: Omit<AdminAllowedEmailUpdate, 'expectedUpdatedAt'>,
+  ) {
     this.saved.set(false);
+    const payload = { ...changes, expectedUpdatedAt: allowedEmail.updatedAt };
     this.adminApi.updateAllowedEmail(allowedEmail.id, payload).subscribe({
       next: (updated) => {
         this.allowedEmails.update((items) =>
           items.map((item) => (item.id === updated.id ? updated : item)),
         );
-        this.labelControl(updated.id).setValue(updated.label ?? '', { emitEvent: false });
+        this.administratorForms.set(updated.id, this.buildForm(updated));
         this.saved.set(true);
         this.errorMessage.set('');
       },
-      error: (error: unknown) => this.showError(this.problemDetail(error)),
+      error: (error: unknown) => this.showError(problemDetail(error, ADMINISTRATOR_ERROR_GENERIC)),
     });
-  }
-
-  private problemDetail(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) {
-      return ADMINISTRATOR_ERROR_GENERIC;
-    }
-    const problem = error.error as { detail?: unknown } | null;
-    const detail = typeof problem?.detail === 'string' ? problem.detail.trim() : '';
-    return error.status >= 400 && error.status < 500 && detail
-      ? detail
-      : ADMINISTRATOR_ERROR_GENERIC;
   }
 
   private showError(message: string) {

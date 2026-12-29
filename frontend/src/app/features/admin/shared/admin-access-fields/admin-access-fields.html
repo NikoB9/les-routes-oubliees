@@ -1,0 +1,44 @@
+<fieldset>
+  <legend>{{ legend() }}</legend>
+  <label class="choice">
+    <input
+      type="radio"
+      [name]="idPrefix() + '-level'"
+      [value]="true"
+      [formControl]="form().controls.general"
+    />
+    <span>Administrateur général : tous les onglets, et la gestion des administrateurs</span>
+  </label>
+  <label class="choice">
+    <input
+      type="radio"
+      [name]="idPrefix() + '-level'"
+      [value]="false"
+      [formControl]="form().controls.general"
+    />
+    <span>Accès limité : seulement les onglets cochés</span>
+  </label>
+</fieldset>
+
+@if (!form().controls.general.value) {
+  <fieldset [attr.aria-describedby]="form().invalid && form().touched ? idPrefix() + '-sections-error' : null">
+    <legend>Onglets ouverts (au moins un)</legend>
+    <div class="sections">
+      @for (tab of tabs; track tab.section) {
+        <label class="choice">
+          <input
+            type="checkbox"
+            [checked]="form().controls.sections.value.includes(tab.section)"
+            (change)="toggleSection(tab.section, $event)"
+          />
+          <span>{{ tab.label }}</span>
+        </label>
+      }
+    </div>
+    @if (form().invalid && form().touched) {
+      <p [id]="idPrefix() + '-sections-error'" class="field-error">
+        Cochez au moins un onglet, ou choisissez « Administrateur général ».
+      </p>
+    }
+  </fieldset>
+}

@@ -22,6 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 import fr.lesroutesoubliees.routesoubliees.portal.PortalIdentityService;
 import fr.lesroutesoubliees.routesoubliees.shared.security.CloudflareAccessPrincipal;
 
@@ -110,6 +112,7 @@ class HomeAssistantRadarController {
 
 @RestController
 @RequestMapping("/api/admin/radar/points")
+@RequiresAdminSection(AdminSection.RADAR)
 class AdminRadarPointController {
 
 	private final RadarPointService points;
@@ -158,6 +161,7 @@ class AdminRadarPointController {
 
 @RestController
 @RequestMapping("/api/admin/radar/settings")
+@RequiresAdminSection(AdminSection.RADAR)
 class AdminRadarSettingsController {
 
 	private final RadarService radar;

@@ -5,6 +5,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator/loading-indicator';
 import { PortalAdventurerChoice } from './portal.models';
 import { PortalIdentityStore } from './portal-identity.store';
+import { ViewAsStore } from '../view-as/view-as.store';
 
 @Component({
   selector: 'app-portal-identity-dialog',
@@ -14,6 +15,7 @@ import { PortalIdentityStore } from './portal-identity.store';
 })
 export class PortalIdentityDialogComponent {
   protected readonly portal = inject(PortalIdentityStore);
+  protected readonly viewAs = inject(ViewAsStore);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 

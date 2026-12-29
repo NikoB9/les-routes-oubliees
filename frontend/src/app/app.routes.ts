@@ -35,6 +35,12 @@ export const routes: Routes = [
     title: "Le Radar d'Aurelune - Les Routes Oubliées",
   },
   {
+    path: 'ledger',
+    loadComponent: () =>
+      import('./features/ledger/ledger-page/ledger-page').then((module) => module.LedgerPage),
+    title: 'Comptes - Les Routes Oubliées',
+  },
+  {
     path: 'admin',
     loadChildren: () => import('./features/admin/admin.routes').then((module) => module.adminRoutes),
   },

@@ -15,11 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 import jakarta.validation.Valid;
 
 @Validated
 @RestController
 @RequestMapping("/api/admin/adventurers")
+@RequiresAdminSection(AdminSection.ADVENTURERS)
 class AdminAdventurerController {
 
 	private final AdminAdventurerService adventurers;
@@ -31,6 +34,7 @@ class AdminAdventurerController {
 	}
 
 	@GetMapping
+	@RequiresAdminSection({ AdminSection.ADVENTURERS, AdminSection.PORTAL })
 	List<AdminAdventurerResponse> listAdventurers() {
 		return adventurers.listAdventurers();
 	}

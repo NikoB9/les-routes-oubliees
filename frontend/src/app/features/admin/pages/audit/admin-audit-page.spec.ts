@@ -8,6 +8,7 @@ import { AdminAuditPage } from './admin-audit-page';
 const LOG: AdminAuditLog = {
   id: 'audit-1',
   actorEmail: 'admin@example.test',
+  impersonatedBy: null,
   action: 'QUEST_UPDATED',
   entityType: 'QUEST',
   entityId: 'quest-1',
@@ -30,6 +31,20 @@ describe('AdminAuditPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Quête modifiée');
     expect(fixture.nativeElement.textContent).toContain('Quête quest-1');
     expect(fixture.nativeElement.textContent).toContain('Quête mise à jour');
+  });
+
+  it('names both accounts when an administrator acted as someone else', () => {
+    const log = { ...LOG, actorEmail: 'sorne@example.test', impersonatedBy: 'general@example.test' };
+    TestBed.configureTestingModule({
+      imports: [AdminAuditPage],
+      providers: [{ provide: AdminApiService, useValue: { listAuditLogs: () => of([log]) } }],
+    });
+
+    const fixture = TestBed.createComponent(AdminAuditPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('small')?.textContent).toContain(
+      'general@example.test à la place de sorne@example.test',
+    );
   });
 
   it('renders the empty state only after a successful load', () => {

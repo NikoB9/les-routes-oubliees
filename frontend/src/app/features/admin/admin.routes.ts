@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 
 import { adminAuthGuard } from '../../core/guards/admin-auth.guard';
+import { adminLandingGuard, adminTabGuard } from './admin-tab.guards';
+import { adminTabs } from './admin-tabs';
 
 export const adminRoutes: Routes = [
   {
@@ -12,80 +14,17 @@ export const adminRoutes: Routes = [
   {
     path: '',
     canActivate: [adminAuthGuard],
+    // Les droits sont relus à chaque changement d'onglet : un retrait se voit sans recharger.
+    runGuardsAndResolvers: 'always',
     loadComponent: () => import('./admin-layout/admin-layout').then((module) => module.AdminLayoutShell),
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-      {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./pages/dashboard/admin-dashboard-page').then((module) => module.AdminDashboardPage),
-        title: 'Administration - Les Routes Oubliées',
-      },
-      {
-        path: 'home',
-        loadComponent: () => import('./pages/home/admin-home-page').then((module) => module.AdminHomePage),
-        title: 'Accueil admin - Les Routes Oubliées',
-      },
-      {
-        path: 'group',
-        loadComponent: () =>
-          import('./pages/company/admin-company-page').then((module) => module.AdminCompanyPage),
-        title: 'Compagnie admin - Les Routes Oubliées',
-      },
-      {
-        path: 'adventurers',
-        loadComponent: () =>
-          import('./pages/adventurers/admin-adventurers-page').then(
-            (module) => module.AdminAdventurersPage,
-          ),
-        title: 'Aventuriers admin - Les Routes Oubliées',
-      },
-      {
-        path: 'map',
-        loadComponent: () => import('./pages/map/admin-map-page').then((module) => module.AdminMapPage),
-        title: 'Carte admin - Les Routes Oubliées',
-      },
-      {
-        path: 'notebook',
-        loadComponent: () =>
-          import('./pages/notebook/admin-notebook-page').then((module) => module.AdminNotebookPage),
-        title: 'Quêtes admin - Les Routes Oubliées',
-      },
-      {
-        path: 'media',
-        loadComponent: () => import('./pages/media/media-page').then((module) => module.AdminMediaPage),
-        title: 'Médias admin - Les Routes Oubliées',
-      },
-      {
-        path: 'administrators',
-        loadComponent: () =>
-          import('./pages/administrators/administrators-page').then(
-            (module) => module.AdminAdministratorsPage,
-          ),
-        title: 'Administrateurs - Les Routes Oubliées',
-      },
-      {
-        path: 'audit',
-        loadComponent: () => import('./pages/audit/admin-audit-page').then((module) => module.AdminAuditPage),
-        title: 'Audit admin - Les Routes Oubliées',
-      },
-      {
-        path: 'settings',
-        loadComponent: () =>
-          import('./pages/settings/admin-settings-page').then((module) => module.AdminSettingsPage),
-        title: 'Paramètres admin - Les Routes Oubliées',
-      },
-      {
-        path: 'radar',
-        loadComponent: () => import('./pages/radar/radar-page').then((module) => module.AdminRadarPage),
-        title: 'Radar admin - Les Routes Oubliées',
-      },
-      {
-        path: 'portal',
-        loadComponent: () =>
-          import('./pages/portal/admin-portal-page').then((module) => module.AdminPortalPage),
-        title: 'Identités portail - Les Routes Oubliées',
-      },
+      { path: '', pathMatch: 'full', canActivate: [adminLandingGuard], children: [] },
+      ...adminTabs.map((tab) => ({
+        path: tab.path,
+        title: tab.title,
+        canActivate: [adminTabGuard(tab)],
+        loadComponent: tab.loadComponent,
+      })),
       {
         path: '**',
         loadComponent: () =>

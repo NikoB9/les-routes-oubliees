@@ -479,7 +479,11 @@ Règles non négociables :
 * toutes les API humaines, y compris `/api/public/**` et `/media/**`, exigent un JWT Cloudflare valide côté backend ;
 * la seule exception est le `POST` exact de publication de position Home Assistant, authentifié par un Bearer applicatif ;
 * toutes les routes admin sont protégées côté backend ;
+* tout contrôleur `/api/admin/**` déclare sa section avec `@RequiresAdminSection` ; sans annotation, il est réservé aux administrateurs généraux ;
+* la gestion des administrateurs n'est jamais délégable à un administrateur limité ;
 * l’adresse email provient du jeton validé, jamais d’un en-tête non signé ;
+* `X-LRO-View-As` désigne une personne sans rien accorder : il n’est honoré que pour un administrateur général actif, relu en base à chaque requête, et l’audit garde les deux adresses ;
+* une nouvelle écriture lancée hors de `HttpClient` doit porter cet en-tête ou être désactivée pendant la vue à la place d’un autre ;
 * l’adresse doit figurer dans l’allowlist active ;
 * les contrôles ne doivent jamais reposer uniquement sur Angular ;
 * aucune authentification locale par mot de passe ;
@@ -559,7 +563,7 @@ Règles :
 * le backend reste la source canonique des contenus publics ;
 * le cache hors ligne doit utiliser uniquement un snapshot public filtré par le backend ;
 * ne jamais inclure de brouillon, contenu masqué, champ admin, audit, email administrateur, secret ou Markdown source non public dans le snapshot ;
-* ne jamais mettre en cache les routes admin, portail, Radar, intégration ou les opérations d'écriture ;
+* ne jamais mettre en cache les routes admin, portail, Radar, comptes, intégration ou les opérations d'écriture ;
 * le service worker ne doit pas contourner les contrôles backend ;
 * IndexedDB peut stocker le dernier snapshot public pour consultation hors ligne ;
 * la mise à jour du cache doit comparer une version ou empreinte publique avant de remplacer le snapshot local ;

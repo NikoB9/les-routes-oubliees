@@ -9,11 +9,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 import jakarta.validation.Valid;
 
 @Validated
 @RestController
 @RequestMapping("/api/admin/group")
+@RequiresAdminSection(AdminSection.GROUP)
 class AdminCompanyController {
 
 	private final AdminCompanyService company;

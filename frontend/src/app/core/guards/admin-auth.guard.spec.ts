@@ -14,13 +14,15 @@ import { adminAuthGuard } from './admin-auth.guard';
 
 describe('adminAuthGuard', () => {
   let currentSession: ReturnType<typeof vi.fn>;
+  let session: ReturnType<typeof vi.fn>;
   let router: Router;
 
   beforeEach(() => {
     currentSession = vi.fn(() => of({ authenticated: true, email: 'admin@example.invalid' }));
+    session = vi.fn(() => null);
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AdminAuthService, useValue: { currentSession } }],
+      providers: [provideRouter([]), { provide: AdminAuthService, useValue: { currentSession, session } }],
     });
 
     router = TestBed.inject(Router);
@@ -49,6 +51,13 @@ describe('adminAuthGuard', () => {
     const result = await runGuard();
 
     expect(router.serializeUrl(result as UrlTree)).toBe('/admin/forbidden?error=access_denied');
+  });
+
+  it('keeps a known administrator in place when the rights cannot be read again', async () => {
+    session.mockReturnValue({ authenticated: true });
+    currentSession.mockReturnValue(throwError(() => new Error('offline')));
+
+    await expect(runGuard()).resolves.toBe(true);
   });
 
   async function runGuard(): Promise<unknown> {

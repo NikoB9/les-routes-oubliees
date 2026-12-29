@@ -1,8 +1,17 @@
 <section class="forbidden-page" aria-labelledby="forbidden-title">
-  <h1 id="forbidden-title">Portail refusé</h1>
-  <p>
-    Le portail a reconnu votre sceau, mais celui-ci ne porte pas les marques des éclaireurs autorisés.
-    L'accès à l'administration vous est refusé.
-  </p>
+  @if (session()?.sections?.length) {
+    <h1 id="forbidden-title">Onglet non ouvert</h1>
+    <p>
+      Cet onglet d'administration n'est pas ouvert à votre compte. Un administrateur général peut vous
+      en donner l'accès.
+    </p>
+    <a routerLink="/admin">Revenir à mes onglets d'administration</a>
+  } @else {
+    <h1 id="forbidden-title">Portail refusé</h1>
+    <p>
+      Le portail a reconnu votre sceau, mais celui-ci ne porte pas les marques des éclaireurs autorisés.
+      L'accès à l'administration vous est refusé.
+    </p>
+  }
   <a routerLink="/">Retour aux routes</a>
 </section>

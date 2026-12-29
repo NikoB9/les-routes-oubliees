@@ -135,7 +135,10 @@ L’administration permettra notamment de gérer :
 * les aventuriers ;
 * les différentes étapes de la carte ;
 * les chapitres du carnet ;
-* les images et autres médias.
+* les images et autres médias ;
+* les dépenses et remboursements de la Compagnie.
+
+Un administrateur général accède à tout. Il peut limiter les autres administrateurs aux onglets de son choix.
 
 ## Documentation
 

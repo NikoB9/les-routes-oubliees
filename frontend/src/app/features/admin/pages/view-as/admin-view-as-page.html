@@ -1,0 +1,38 @@
+<section class="admin-page" aria-labelledby="admin-view-as-title">
+  <h1 id="admin-view-as-title">Voir l'application comme un autre</h1>
+  <p>
+    Vous verrez exactement ses pages et ses onglets, dans cet onglet du navigateur seulement. Ce que
+    vous y ferez est réel : l'action est enregistrée en son nom, et l'audit garde aussi le vôtre.
+  </p>
+
+  @if (errorMessage()) {
+    <p class="alert" role="alert">{{ errorMessage() }}</p>
+  }
+
+  @if (people(); as everyone) {
+    @if (everyone.length > 0) {
+      <ul class="people">
+        @for (person of everyone; track person.id) {
+          <li>
+            <div>
+              <h2>{{ nameOf(person) }}</h2>
+              @if (nameOf(person) !== person.email) {
+                <p>{{ person.email }}</p>
+              }
+              <p>{{ describe(person) }}</p>
+            </div>
+            <button type="button" [disabled]="starting()" (click)="start(person)">
+              Voir comme {{ nameOf(person) }}
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="empty-state">Personne d'autre ne s'est encore connecté.</p>
+    }
+  } @else if (errorMessage()) {
+    <button type="button" class="retry" (click)="load()">Réessayer</button>
+  } @else {
+    <app-loading-indicator label="Chargement des personnes." />
+  }
+</section>

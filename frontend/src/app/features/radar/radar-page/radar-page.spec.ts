@@ -2,6 +2,7 @@ import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 
+import { ViewAsStore, ViewedPerson } from '../../../core/view-as/view-as.store';
 import { PortalIdentityStore } from '../../../core/portal/portal-identity.store';
 import { PortalMe } from '../../../core/portal/portal.models';
 import { RadarApiService } from '../radar-api.service';
@@ -24,6 +25,7 @@ interface RadarPageInternals {
 
 describe('RadarPage', () => {
   let fixture: ComponentFixture<RadarPage>;
+  const viewedPerson = signal<ViewedPerson | null>(null);
   let radarApi: {
     snapshot: ReturnType<typeof vi.fn>;
     updateLocation: ReturnType<typeof vi.fn>;
@@ -100,6 +102,7 @@ describe('RadarPage', () => {
           provide: RadarApiService,
           useValue: radarApi,
         },
+        { provide: ViewAsStore, useValue: { person: viewedPerson } },
       ],
     }).compileComponents();
 
@@ -108,6 +111,7 @@ describe('RadarPage', () => {
   });
 
   afterEach(() => {
+    viewedPerson.set(null);
     fixture.destroy();
     vi.useRealTimers();
   });
@@ -145,6 +149,24 @@ describe('RadarPage', () => {
       accuracyM: 6,
       observedAt: '2026-08-05T12:00:00.000Z',
     } satisfies RadarLocationPayload);
+  });
+
+  it('never publishes nor withdraws a position while acting as someone else', async () => {
+    viewedPerson.set({ id: 'person-1', name: 'Sorne' });
+    const component = fixture.componentInstance as unknown as RadarPageInternals;
+    vi.spyOn(component, 'ensureMap').mockResolvedValue(undefined);
+
+    await component.handlePosition(position(46.495854, -1.775551));
+    const snapshotsBefore = radarApi.snapshot.mock.calls.length;
+    vi.advanceTimersByTime(30_000);
+    fixture.detectChanges();
+
+    expect(radarApi.updateLocation).not.toHaveBeenCalled();
+    expect(radarApi.events).not.toHaveBeenCalled();
+    expect(radarApi.snapshot).toHaveBeenCalledTimes(snapshotsBefore + 3);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('votre position n\'est pas publiée');
+    fixture.destroy();
+    expect(radarApi.announceDeparture).not.toHaveBeenCalled();
   });
 
   it('keeps a motionless adventurer present without any new GPS callback', async () => {

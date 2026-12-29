@@ -19,10 +19,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 
 @Validated
 @RestController
 @RequestMapping("/api/admin/media")
+@RequiresAdminSection(AdminSection.MEDIA)
 class AdminMediaController {
 
 	private final MediaService media;
@@ -34,6 +37,15 @@ class AdminMediaController {
 	}
 
 	@GetMapping
+	@RequiresAdminSection({
+		AdminSection.MEDIA,
+		AdminSection.NOTEBOOK,
+		AdminSection.HOME,
+		AdminSection.GROUP,
+		AdminSection.MAP,
+		AdminSection.SETTINGS,
+		AdminSection.RADAR
+	})
 	List<AdminMediaResponse> listMedia() {
 		return media.listMedia();
 	}

@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -9,6 +9,7 @@ import {
   PublicQuestDetail,
   PublicQuestSummary,
 } from '../../features/notebook/notebook-api.models';
+import { isOfflineError } from './offline-error';
 import { PublicContentVersion, PublicOfflineSnapshot } from './public-offline.models';
 
 const DATABASE_NAME = 'les-routes-oubliees-public-cache';
@@ -103,12 +104,7 @@ export class PublicContentCacheService {
   }
 
   shouldUseOfflineFallback(error: unknown): boolean {
-    if (!(error instanceof HttpErrorResponse)) {
-      return false;
-    }
-
-    const browserReportsOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-    return browserReportsOffline || error.status === 0 || error.status === 504;
+    return isOfflineError(error);
   }
 
   async readSettings(): Promise<PublicSiteSettings | null> {

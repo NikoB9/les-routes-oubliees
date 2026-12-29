@@ -16,7 +16,7 @@ interface AdminAllowedEmailRepository extends JpaRepository<AdminAllowedEmail, U
 
 	boolean existsByEmail(String email);
 
-	long countByActiveTrue();
+	long countByActiveTrueAndGeneralAdminTrue();
 
 	List<AdminAllowedEmail> findAllByOrderByCreatedAtDesc();
 

@@ -20,6 +20,10 @@ class AuditLog {
 	@Column(name = "actor_email", length = 320)
 	private String actorEmail;
 
+	/** Compte reellement authentifie lorsqu'il a agi a la place de {@code actorEmail}. */
+	@Column(name = "impersonated_by", length = 320)
+	private String impersonatedBy;
+
 	@Column(nullable = false, length = 80)
 	private String action;
 
@@ -38,9 +42,17 @@ class AuditLog {
 	protected AuditLog() {
 	}
 
-	AuditLog(String actorEmail, String action, String entityType, String entityId, String summary) {
+	AuditLog(
+		String actorEmail,
+		String impersonatedBy,
+		String action,
+		String entityType,
+		String entityId,
+		String summary
+	) {
 		this.id = UUID.randomUUID();
 		this.actorEmail = actorEmail;
+		this.impersonatedBy = impersonatedBy;
 		this.action = action;
 		this.entityType = entityType;
 		this.entityId = entityId;
@@ -53,6 +65,10 @@ class AuditLog {
 
 	String actorEmail() {
 		return actorEmail;
+	}
+
+	String impersonatedBy() {
+		return impersonatedBy;
 	}
 
 	String action() {

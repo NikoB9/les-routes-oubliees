@@ -10,15 +10,22 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import fr.lesroutesoubliees.routesoubliees.audit.AuditService;
+import fr.lesroutesoubliees.routesoubliees.ledger.LedgerParticipantService;
 
 @Service
 public class AdminAdventurerService {
 
 	private final AdventurerRepository repository;
+	private final LedgerParticipantService ledgerParticipants;
 	private final AuditService audit;
 
-	AdminAdventurerService(AdventurerRepository repository, AuditService audit) {
+	AdminAdventurerService(
+		AdventurerRepository repository,
+		LedgerParticipantService ledgerParticipants,
+		AuditService audit
+	) {
 		this.repository = repository;
+		this.ledgerParticipants = ledgerParticipants;
 		this.audit = audit;
 	}
 
@@ -40,7 +47,8 @@ public class AdminAdventurerService {
 			request.weaknesses().trim(),
 			request.visible(),
 			repository.maxDisplayOrder() + 1);
-		repository.save(adventurer);
+		repository.saveAndFlush(adventurer);
+		ledgerParticipants.enrollAdventurer(adventurer.id());
 		audit.record(actorEmail, "ADVENTURER_CREATED", "ADVENTURER", adventurer.id().toString(), "Aventurier créé");
 		return toResponse(adventurer);
 	}
@@ -86,6 +94,7 @@ public class AdminAdventurerService {
 	@Transactional
 	public void deleteAdventurer(UUID id, String actorEmail) {
 		var adventurer = findAdventurer(id);
+		ledgerParticipants.withdrawAdventurer(id);
 		repository.delete(adventurer);
 		audit.record(actorEmail, "ADVENTURER_DELETED", "ADVENTURER", id.toString(), "Aventurier supprimé");
 	}

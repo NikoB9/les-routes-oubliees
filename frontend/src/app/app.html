@@ -1,5 +1,7 @@
 @let showUpdatePrompt = applicationUpdate.isAvailable();
-@let showInstallPrompt = !showUpdatePrompt && (pwaPrompt.canInstall() || pwaPrompt.showIosHelp());
+<!-- L'invite d'installation masquerait le bandeau qui permet de revenir à son compte. -->
+@let showInstallPrompt =
+  !showUpdatePrompt && !viewAs.person() && (pwaPrompt.canInstall() || pwaPrompt.showIosHelp());
 
 <a class="skip-link" href="#main-content">Aller au contenu principal</a>
 
@@ -36,9 +38,10 @@
   </main>
 </div>
 
+<app-view-as-banner />
 <app-mobile-navigation />
 <app-application-update-prompt />
-@if (!showUpdatePrompt) {
+@if (!showUpdatePrompt && !viewAs.person()) {
   <app-pwa-install-prompt />
 }
 <app-portal-identity-dialog />

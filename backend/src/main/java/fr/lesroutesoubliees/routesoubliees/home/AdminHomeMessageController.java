@@ -15,11 +15,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import fr.lesroutesoubliees.routesoubliees.auth.AdminIdentity;
+import fr.lesroutesoubliees.routesoubliees.auth.AdminSection;
+import fr.lesroutesoubliees.routesoubliees.auth.RequiresAdminSection;
 import jakarta.validation.Valid;
 
 @Validated
 @RestController
 @RequestMapping("/api/admin/home/messages")
+@RequiresAdminSection(AdminSection.HOME)
 class AdminHomeMessageController {
 
 	private final AdminHomeMessageService messages;

@@ -33,7 +33,7 @@ class AdminAllowlistServiceTests {
 	@Test
 	void isAllowedAcceptsActiveEmail() {
 		when(repository.findByEmail("admin@example.com"))
-			.thenReturn(Optional.of(new AdminAllowedEmail("admin@example.com", "Admin")));
+			.thenReturn(Optional.of(new AdminAllowedEmail("admin@example.com", "Admin", AdminAccess.GENERAL)));
 
 		assertThat(service.isAllowed("ADMIN@example.com")).isTrue();
 	}
@@ -48,7 +48,7 @@ class AdminAllowlistServiceTests {
 	@Test
 	void bootstrapAdminIgnoresExistingEmail() {
 		when(repository.findByEmail("admin@example.com"))
-			.thenReturn(Optional.of(new AdminAllowedEmail("admin@example.com", "Admin")));
+			.thenReturn(Optional.of(new AdminAllowedEmail("admin@example.com", "Admin", AdminAccess.GENERAL)));
 
 		service.bootstrapAdmin("admin@example.com");
 

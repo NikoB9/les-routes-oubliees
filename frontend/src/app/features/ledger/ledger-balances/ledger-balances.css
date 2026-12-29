@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  max-width: 56rem;
+}
+
+table {
+  width: 100%;
+  border: 1px solid #d1ad68;
+  border-collapse: collapse;
+  background: #fffaf0;
+  color: #211914;
+}
+
+caption {
+  padding-bottom: 0.6rem;
+  color: #4d3b2b;
+  text-align: start;
+}
+
+th,
+td {
+  padding: 0.7rem 0.85rem;
+  border-top: 1px solid #d1ad68;
+  text-align: start;
+  vertical-align: baseline;
+}
+
+thead th {
+  background: #30251c;
+  color: #f8f0df;
+}
+
+tbody th {
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance {
+  font-weight: 800;
+}
+
+.credit {
+  color: #244c24;
+}
+
+.debt {
+  color: #7a261d;
+}
+
+@media (max-width: 480px) {
+  table {
+    font-size: 0.8125rem;
+  }
+
+  th,
+  td {
+    padding: 0.55rem 0.3rem;
+  }
+}

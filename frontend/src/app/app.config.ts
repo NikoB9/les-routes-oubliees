@@ -5,12 +5,13 @@ import { provideServiceWorker } from '@angular/service-worker';
 
 import { routes } from './app.routes';
 import { cloudflareAccessInterceptor } from './core/api/cloudflare-access.interceptor';
+import { viewAsInterceptor } from './core/view-as/view-as.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(
-      withInterceptors([cloudflareAccessInterceptor]),
+      withInterceptors([cloudflareAccessInterceptor, viewAsInterceptor]),
       withXsrfConfiguration({
         cookieName: 'XSRF-TOKEN',
         headerName: 'X-XSRF-TOKEN',

@@ -1,0 +1,71 @@
+form,
+fieldset,
+.field {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+form {
+  padding: 1rem;
+  border: 1px solid #d1ad68;
+  background: #fffaf0;
+}
+
+.field {
+  gap: 0.4rem;
+  align-content: start;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 1rem;
+}
+
+fieldset {
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid #8f7650;
+}
+
+legend {
+  padding: 0 0.35rem;
+  color: #3a2d21;
+  font-weight: 800;
+}
+
+.choice {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #7a261d;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+button.secondary {
+  border: 1px solid #8f7650;
+  background: #fff8e8;
+  color: #211914;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

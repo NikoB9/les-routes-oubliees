@@ -52,6 +52,12 @@
       </p>
     }
 
+    <app-admin-access-fields
+      [form]="createForm.controls.access"
+      legend="Niveau d’accès"
+      idPrefix="administrator-create"
+    />
+
     <button type="submit">Ajouter l’administrateur</button>
   </form>
 
@@ -66,7 +72,7 @@
             <li>
               <div class="allowed-heading">
                 <strong>{{ allowedEmail.email }}</strong>
-                <span>{{ allowedEmail.active ? 'actif' : 'inactif' }}</span>
+                <span>{{ allowedEmail.active ? 'actif' : 'inactif' }}, {{ accessSummary(allowedEmail) }}</span>
               </div>
 
               <label [for]="'administrator-label-' + allowedEmail.id">
@@ -76,13 +82,25 @@
                 [id]="'administrator-label-' + allowedEmail.id"
                 type="text"
                 maxlength="120"
-                [formControl]="labelControl(allowedEmail.id)"
-                [attr.aria-invalid]="labelControl(allowedEmail.id).invalid && labelControl(allowedEmail.id).touched ? 'true' : null"
+                [formControl]="administratorForm(allowedEmail.id).controls.label"
+                [attr.aria-invalid]="administratorForm(allowedEmail.id).controls.label.invalid ? 'true' : null"
+                [attr.aria-describedby]="administratorForm(allowedEmail.id).controls.label.invalid ? 'administrator-label-error-' + allowedEmail.id : null"
+              />
+              @if (administratorForm(allowedEmail.id).controls.label.invalid) {
+                <p [id]="'administrator-label-error-' + allowedEmail.id" class="field-error">
+                  Le libellé interne ne peut pas dépasser 120 caractères.
+                </p>
+              }
+
+              <app-admin-access-fields
+                [form]="administratorForm(allowedEmail.id).controls.access"
+                [legend]="'Niveau d’accès de ' + allowedEmail.email"
+                [idPrefix]="'administrator-access-' + allowedEmail.id"
               />
 
               <div class="button-row">
-                <button type="button" (click)="updateAllowedEmailLabel(allowedEmail)">
-                  Enregistrer le libellé de {{ allowedEmail.email }}
+                <button type="button" (click)="saveAdministrator(allowedEmail)">
+                  Enregistrer les modifications de {{ allowedEmail.email }}
                 </button>
                 <button type="button" (click)="toggleAllowedEmail(allowedEmail)">
                   {{ allowedEmail.active ? 'Désactiver' : 'Activer' }} {{ allowedEmail.email }}

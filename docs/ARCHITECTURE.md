@@ -631,7 +631,7 @@ L'administration et le module Radar sont protégés par Cloudflare Access en amo
 Le backend valide le JWT reçu dans l'en-tête `Cf-Access-Jwt-Assertion` avant d'attribuer les rôles :
 
 * `ROLE_USER` pour une identité humaine Access avec email validé par le JWT ;
-* `ROLE_ADMIN` lorsque l'email normalisé est actif dans `admin_allowed_emails` ;
+* `ROLE_ADMIN` lorsque l'email normalisé est actif dans `admin_allowed_emails`, quel que soit son niveau (voir « Accès par section ») ;
 * `ROLE_HOME_ASSISTANT` pour le Bearer applicatif Home Assistant valide.
 
 Les routes Spring OAuth2 internes `/oauth2/**` et `/login/**` ne font plus partie de l'architecture cible.
@@ -702,3 +702,56 @@ Ce que l'arbitrage préserve et ce qu'il concède :
 * **Concédé** : les pages publiques — accueil, carte, carnet — se rechargent hors ligne, y compris après une déconnexion Cloudflare Access, avec le dernier contenu public synchronisé. Ce contenu est celui que tout aventurier authentifié voit déjà ; il reste néanmoins lisible sur l'appareil jusqu'à l'expiration du cache, fixée à 24 heures.
 
 Les motifs sont figés par un test : voir `frontend/src/app/core/offline/ngsw-config.spec.ts`. Une erreur de motif ne casse aucun autre test et ne se voit qu'en navigateur, réseau coupé.
+
+## Addendum 2026-12-29 - Accès par section et compta
+
+### Accès par section
+
+`ROLE_ADMIN` ouvre `/api/admin/**` mais ne suffit plus. `AdminAllowlistInterceptor` relit en base le niveau de l'administrateur à chaque requête, puis le compare à l'annotation `@RequiresAdminSection` du contrôleur ou de la méthode, la méthode remplaçant la classe.
+
+* **Refus par défaut** : un endpoint sans annotation n'est accessible qu'à un administrateur général. Un oubli ferme l'accès au lieu de l'ouvrir. Un test compare tous les endpoints `/api/admin/**` à une table attendue.
+* **Annotation plutôt que motifs d'URL** : le droit est déclaré à côté du code qu'il protège, et aucune divergence d'interprétation de chemin n'est possible entre la règle et le routage.
+* **Non délégable par construction** : le tableau de bord et la gestion des administrateurs n'ont pas de valeur dans `AdminSection`.
+
+Certaines pages lisent les données d'une autre section : la médiathèque dans les éditeurs, les aventuriers dans Portail, les paramètres dans Accueil. Seul le `GET` de liste est alors partagé ; les écritures restent réservées à la section propriétaire.
+
+Côté Angular, un registre unique des onglets alimente la navigation, les gardes et les cases à cocher. Il n'a qu'un rôle d'affichage.
+
+### Compta
+
+Tables : `ledger_participants`, `ledger_expenses`, `ledger_expense_splits`, `ledger_settlements`.
+
+* Les montants sont des entiers en centimes, dans la base, l'API et l'interface. Aucun flottant.
+* Les centimes dus sont calculés par le serveur à l'écriture et stockés. Le plus fort reste attribue les centimes indivisibles.
+* Soldes et transferts sont recalculés à chaque lecture, jamais stockés : ils ne peuvent pas diverger des dépenses.
+* Un participant désigne soit un aventurier, soit un nom externe, jamais les deux. Le nom d'un aventurier est lu sur sa fiche.
+* Chaque écriture renvoie l'état complet du carnet, ce qui évite tout recalcul côté client.
+* Modifier une dépense, comme les droits d'un administrateur, exige la version lue (`expectedUpdatedAt`). Si elle a changé, la réponse est `409` : un écran périmé n'écrase pas le travail d'un autre.
+* Avant d'inscrire un remboursement proposé, la page relit les comptes et renonce s'il n'est plus dû. Deux confirmations à la même fraction de seconde restent possibles ; la suppression corrige ce cas.
+
+`GET /api/ledger/summary` exige `ROLE_USER`. Il vit hors de `/api/public`, car ce préfixe désigne les contenus éditoriaux copiés hors ligne. Les comptes sont exclus du snapshot, d'IndexedDB et des `dataGroups` du service worker, et servis en `no-store`.
+
+## Addendum 2026-12-30 - Remboursements signalés et vue à la place d'un autre
+
+### Remboursements signalés
+
+`ledger_repayments` contient les signalements en attente, un au plus par débiteur et créancier. Une ligne traitée est supprimée ; l'audit garde la trace.
+
+* Le débiteur est déduit de l'identité portail, jamais de la requête, et le montant doit être celui d'un transfert proposé.
+* La validation supprime le signalement et inscrit le remboursement dans la même transaction. Deux validations simultanées n'inscrivent donc qu'un remboursement.
+* Tant qu'un signalement attend, une écriture manuelle entre les mêmes personnes reçoit `409`.
+
+### Vue à la place d'un autre
+
+Le navigateur envoie `X-LRO-View-As`, qui contient un identifiant technique. `ViewAsFilter` s'exécute après la validation du JWT :
+
+1. il vérifie en base que le compte **réellement authentifié** est administrateur général actif ;
+2. il lit l'adresse et les droits de la personne visée ;
+3. il remplace l'identité de la requête, en gardant l'adresse réelle dans `CloudflareAccessPrincipal.impersonatedBy`.
+
+* **L'en-tête n'accorde rien.** Sans JWT d'administrateur général, il provoque un refus. L'adresse vient de la base, pas de l'en-tête.
+* **Aucun repli silencieux.** Un en-tête refusé donne `403` avec le code `view-as-refused`. Continuer sous le vrai compte ferait écrire sous un autre nom que celui affiché.
+* **En-tête plutôt que cookie.** Un cookie vaudrait pour tous les onglets : une page ouverte avant l'essai agirait à la place d'un autre sans l'afficher. Le choix vit dans `sessionStorage`, sans aucun jeton, et disparaît avec l'onglet.
+* **Audit central.** `AuditService` lit lui-même l'adresse réelle, inscrite dans `audit_logs.impersonated_by`. Aucun appelant ne peut l'oublier. Les colonnes `created_by` et `updated_by` portent la personne visée.
+* Les chargements directs du navigateur (images, documents ouverts dans un nouvel onglet, flux SSE) ne portent pas d'en-tête et restent ceux du vrai compte. Le Radar utilise son sondage de secours pendant l'essai.
+* Un administrateur jamais venu sur le portail reçoit une identité portail lors de l'essai. Elle lui revient à sa première vraie visite, par le rattachement existant sur l'adresse.

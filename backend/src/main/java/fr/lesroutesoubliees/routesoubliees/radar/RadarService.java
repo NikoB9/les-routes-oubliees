@@ -68,11 +68,20 @@ class RadarService {
 
 	@Transactional
 	void updateMyLocation(CloudflareAccessPrincipal principal, RadarLocationRequest request) {
+		requireOwnDevice(principal);
 		validateObservedAt(request.observedAt());
 		var identity = identities.requireAssignedIdentity(principal);
 		var display = identityDisplay(identity);
 		if (presence.update(identity, display, request)) {
 			broadcast();
+		}
+	}
+
+	/** La position vient de l'appareil : a la place d'un autre, elle serait fausse pour la Compagnie. */
+	private void requireOwnDevice(CloudflareAccessPrincipal principal) {
+		if (principal.impersonated()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+				"La position d'une autre personne ne peut pas être publiée ou retirée à sa place.");
 		}
 	}
 
@@ -85,6 +94,7 @@ class RadarService {
 	 */
 	@Transactional
 	void removeMyLocation(CloudflareAccessPrincipal principal) {
+		requireOwnDevice(principal);
 		var identity = identities.requireAssignedIdentity(principal);
 		presence.remove(identity.id());
 		broadcast();
