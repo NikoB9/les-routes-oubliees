@@ -49,7 +49,9 @@ Ne peut pas :
 
 ### 3.2 Administrateur autorisé
 
-Peut :
+Deux niveaux existent : l’administrateur général accède à tout, l’administrateur limité uniquement aux onglets qui lui sont ouverts (voir l’addendum du 2026-12-29).
+
+Un administrateur général peut :
 
 * se connecter avec Cloudflare Access ;
 * accéder à l’administration si son email est autorisé ;
@@ -435,6 +437,7 @@ admin_allowed_emails
 - email
 - label
 - active
+- general_admin
 - created_at
 - updated_at
 ```
@@ -450,7 +453,7 @@ Règle d’amorçage :
 * si la table ne contient encore aucun administrateur, importer les emails de la variable ;
 * une fois la table initialisée, elle devient la source de vérité ;
 * ne pas réinsérer automatiquement à chaque démarrage un email supprimé ;
-* empêcher la désactivation ou la suppression du dernier administrateur actif ;
+* empêcher la désactivation, la suppression ou la rétrogradation du dernier administrateur général actif ;
 * normaliser les emails en minuscules ;
 * ne jamais exposer la liste dans l’API publique.
 
@@ -477,7 +480,8 @@ L’administration comprend :
 * Médias ;
 * Administrateurs ;
 * Journal d’audit ;
-* Paramètres.
+* Paramètres ;
+* Compta.
 
 ## 11. Gestion des médias
 
@@ -1059,3 +1063,33 @@ Règles :
 * Radar n'est pas disponible hors ligne et n'est pas inclus dans le snapshot PWA.
 
 La navigation mobile comporte désormais quatre entrées : Accueil, Carte, Carnet et Radar.
+## Addendum 2026-12-29 - Accès par section et compta
+
+### Administrateurs limités
+
+* un administrateur est soit **général**, soit **limité** à une liste d’onglets ;
+* seuls les administrateurs généraux voient le tableau de bord et l’onglet Administrateurs, nomment d’autres administrateurs et choisissent leurs onglets ;
+* un administrateur limité possède au moins un onglet, sans quoi il faut le désactiver ;
+* un droit retiré cesse de s’appliquer dès la requête suivante ;
+* il reste toujours au moins un administrateur général actif.
+
+### Comptes de la Compagnie
+
+L’onglet public `Comptes`, sur la route `/ledger`, montre qui doit quoi à qui et le solde de chacun. Il est visible de toute personne connectée, invités compris. Il ne montre pas le détail des dépenses et n’est pas disponible hors ligne.
+
+L’onglet d’administration `Compta` permet de saisir :
+
+* les dépenses : payeur, date, libellé, montant et bénéficiaires ;
+* leur répartition : égale, en parts, ou en montants exacts ;
+* les remboursements effectués ;
+* des participants sans fiche d’aventurier, par exemple l’organisateur.
+
+Règles :
+
+* les montants sont en euros, au centime près, et la somme des parts vaut toujours le montant de la dépense ;
+* les remboursements proposés soldent tous les comptes en au plus un transfert de moins que le nombre de participants ;
+* un aventurier ou un participant présent dans les comptes ne peut pas être supprimé ;
+* un aventurier masqué apparaît dans les comptes publics dès qu’une dépense ou un remboursement le concerne ; la saisie le signale et ne le coche jamais d’office ;
+* l’application n’effectue aucun paiement : elle tient le compte.
+
+La navigation mobile comporte désormais cinq entrées : Accueil, Carte, Carnet, Radar et Comptes.

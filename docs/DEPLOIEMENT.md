@@ -250,13 +250,18 @@ Tester obligatoirement :
 
 L'amorcage `ADMIN_BOOTSTRAP_EMAILS` n'est applique que lorsque la table des administrateurs est vide. Il ne reactive pas automatiquement un compte desactive, afin d'eviter qu'un ancien email retire redevienne administrateur au redemarrage.
 
-Si tous les administrateurs actifs ont ete retires par erreur, restaurer l'acces uniquement apres verification hors application, depuis une session PostgreSQL d'exploitation :
+L'application empeche de retirer le dernier administrateur general actif. Si l'acces est malgre tout perdu, restaurer l'acces uniquement apres verification hors application, depuis une session PostgreSQL d'exploitation :
 
 ```sql
 update admin_allowed_emails
-set active = true, updated_at = now()
+set active = true, general_admin = true, updated_at = now()
 where email = 'admin@example.invalid';
+
+delete from admin_section_grants
+where admin_id = (select id from admin_allowed_emails where email = 'admin@example.invalid');
 ```
+
+Le niveau general est indispensable : un administrateur limite ne peut pas gerer les autres. Il ne porte aucune section, d'ou la suppression des lignes correspondantes.
 
 Utiliser une adresse reelle deja controlee et presente dans la table. Ajouter une nouvelle adresse par SQL ne doit etre fait qu'en dernier recours, apres sauvegarde de la base et validation de l'identite du demandeur.
 
