@@ -52,6 +52,14 @@ export const adminTabs: readonly AdminTab[] = [
       ),
   },
   {
+    path: 'view-as',
+    label: 'Voir comme',
+    title: 'Voir comme un autre - Les Routes Oubliées',
+    section: null,
+    loadComponent: () =>
+      import('./pages/view-as/admin-view-as-page').then((module) => module.AdminViewAsPage),
+  },
+  {
     path: 'audit',
     label: 'Audit',
     title: 'Audit admin - Les Routes Oubliées',

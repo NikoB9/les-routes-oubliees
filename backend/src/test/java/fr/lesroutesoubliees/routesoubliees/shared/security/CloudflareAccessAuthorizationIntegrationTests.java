@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -199,6 +200,32 @@ class CloudflareAccessAuthorizationIntegrationTests {
 
 		mvc.perform(get("/api/admin/settings").header(ACCESS_JWT_HEADER, validToken(ADMIN_EMAIL)))
 			.andExpect(status().isOk());
+	}
+
+	/** L'en-tete de vue ne vaut que derriere un JWT valide d'administrateur general. */
+	@Test
+	void viewsTheApplicationAsAnotherOnlyBehindAValidGeneralAdministratorJwt() throws Exception {
+		mvc.perform(get("/api/portal/me").header(ACCESS_JWT_HEADER, validToken(USER_EMAIL)))
+			.andExpect(status().isOk());
+		var target = jdbc.queryForObject(
+			"select id from portal_identities where normalized_email = ?", UUID.class, USER_EMAIL);
+		var forged = token(ADMIN_EMAIL, ISSUER, AUDIENCE, null, Instant.now().plusSeconds(300), UNTRUSTED_KEY);
+
+		mvc.perform(get("/api/portal/me")
+				.header(ACCESS_JWT_HEADER, validToken(ADMIN_EMAIL))
+				.header("X-LRO-View-As", target))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.identity.id").value(target.toString()));
+		mvc.perform(get("/api/admin/settings")
+				.header(ACCESS_JWT_HEADER, validToken(ADMIN_EMAIL))
+				.header("X-LRO-View-As", target))
+			.andExpect(status().isForbidden());
+		mvc.perform(get("/api/portal/me").header(ACCESS_JWT_HEADER, forged).header("X-LRO-View-As", target))
+			.andExpect(status().isUnauthorized());
+		mvc.perform(get("/api/portal/me")
+				.header(ACCESS_JWT_HEADER, validToken(USER_EMAIL))
+				.header("X-LRO-View-As", target))
+			.andExpect(status().isForbidden());
 	}
 
 	@Test

@@ -6,6 +6,7 @@ import java.util.UUID;
 public record AdminAuditLogResponse(
 	UUID id,
 	String actorEmail,
+	String impersonatedBy,
 	String action,
 	String entityType,
 	String entityId,
@@ -17,6 +18,7 @@ public record AdminAuditLogResponse(
 		return new AdminAuditLogResponse(
 			log.id(),
 			log.actorEmail(),
+			log.impersonatedBy(),
 			log.action(),
 			log.entityType(),
 			log.entityId(),

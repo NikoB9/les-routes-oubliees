@@ -26,8 +26,7 @@ const APPLICATION_AUTH_ERROR_CODE = 'application-unauthenticated';
  */
 export const cloudflareAccessInterceptor: HttpInterceptorFn = (request, next) => {
   const session = inject(CloudflareAccessSessionService);
-  const humanApiRequest =
-    isSameOriginApiRequest(request.url) && !request.url.startsWith(HOME_ASSISTANT_INTEGRATION);
+  const humanApiRequest = isHumanApiRequest(request.url);
   const apiRequest = humanApiRequest
     ? request.clone({
         setHeaders: {
@@ -61,6 +60,10 @@ function isApplicationAuthError(error: HttpErrorResponse): boolean {
     body !== null &&
     (body as { code?: unknown }).code === APPLICATION_AUTH_ERROR_CODE
   );
+}
+
+export function isHumanApiRequest(url: string): boolean {
+  return isSameOriginApiRequest(url) && !url.startsWith(HOME_ASSISTANT_INTEGRATION);
 }
 
 function isSameOriginApiRequest(url: string) {

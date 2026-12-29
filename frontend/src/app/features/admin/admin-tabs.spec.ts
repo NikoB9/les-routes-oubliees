@@ -32,6 +32,7 @@ describe('registre des onglets d’administration', () => {
 
     expect(paths(sessionWith({ sections: everySection }))).not.toContain('dashboard');
     expect(paths(sessionWith({ sections: everySection }))).not.toContain('administrators');
+    expect(paths(sessionWith({ sections: everySection }))).not.toContain('view-as');
   });
 
   it('ne partage ni chemin ni section entre deux onglets', () => {

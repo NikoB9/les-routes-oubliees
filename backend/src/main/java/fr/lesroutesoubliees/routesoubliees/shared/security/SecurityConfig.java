@@ -52,7 +52,8 @@ class SecurityConfig {
 		HttpSecurity http,
 		CloudflareAccessAuthenticationFilter cloudflareAccessAuthenticationFilter,
 		HomeAssistantBearerAuthenticationFilter homeAssistantBearerAuthenticationFilter,
-		ObjectProvider<DevelopmentIdentityFilter> developmentIdentityFilter
+		ObjectProvider<DevelopmentIdentityFilter> developmentIdentityFilter,
+		ViewAsFilter viewAsFilter
 	) throws Exception {
 		http
 			.authorizeHttpRequests((authorize) -> authorize
@@ -71,7 +72,8 @@ class SecurityConfig {
 				.csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler())
 				.ignoringRequestMatchers(HomeAssistantBearerAuthenticationFilter.TREASURE_POSITION_PATH))
 			.addFilterBefore(homeAssistantBearerAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-			.addFilterBefore(cloudflareAccessAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+			.addFilterBefore(cloudflareAccessAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+			.addFilterAfter(viewAsFilter, UsernamePasswordAuthenticationFilter.class);
 		developmentIdentityFilter.ifAvailable((filter) ->
 			http.addFilterAfter(filter, CloudflareAccessAuthenticationFilter.class));
 		return http.build();

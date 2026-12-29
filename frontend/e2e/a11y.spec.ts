@@ -98,3 +98,38 @@ test('@a11y /ledger explains that the accounts are unavailable offline', async (
   await expect(page.getByRole('alert')).toContainText('Vous êtes hors ligne');
   await expect(page.getByRole('button', { name: 'Réessayer' })).toBeVisible();
 });
+
+for (const width of [320, 1280]) {
+  test(`@a11y the view-as banner stays visible and usable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await page.addInitScript(() =>
+      sessionStorage.setItem('lro-view-as', JSON.stringify({ id: 'person-e2e', name: 'Baldric' })),
+    );
+    await page.route('**/api/ledger/summary', (request) =>
+      request.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(ledgerSummary),
+      }),
+    );
+    const summaryRequest = page.waitForRequest('**/api/ledger/summary');
+    await page.goto('/ledger');
+    expect((await summaryRequest).headers()['x-lro-view-as']).toBe('person-e2e');
+
+    const banner = page.getByRole('region', { name: 'Vue à la place d’un autre' });
+    const leave = banner.getByRole('button', { name: 'Revenir à mon compte' });
+    await expect(banner).toContainText('Baldric');
+    for (const top of [0, 100_000]) {
+      await page.evaluate((y) => window.scrollTo(0, y), top);
+      await expect(leave).toBeInViewport({ ratio: 1 });
+      await leave.click({ trial: true });
+    }
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      results.violations.filter(({ impact }) => ['serious', 'critical'].includes(impact ?? '')),
+    ).toEqual([]);
+  });
+}

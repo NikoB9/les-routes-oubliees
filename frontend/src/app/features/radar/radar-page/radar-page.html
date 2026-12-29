@@ -51,7 +51,13 @@
       <button type="button" (click)="fitCompany()">Voir toute la Compagnie</button>
     </div>
 
-    @if (streamError()) {
+    @if (viewedPerson(); as person) {
+      <p class="alert" role="status">
+        Vous êtes à la place de {{ person.name }} : votre position n'est pas publiée et les échos
+        s'actualisent toutes les dix secondes.
+      </p>
+    }
+    @else if (streamError()) {
       <p class="alert" role="status">Le lien direct vacille. Reconnexion en cours, une actualisation de secours prend le relais.</p>
     }
 

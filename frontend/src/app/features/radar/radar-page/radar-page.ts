@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subscription, catchError, finalize, interval, switchMap, timer } from 'rxjs';
 
 import { PortalIdentityStore } from '../../../core/portal/portal-identity.store';
+import { ViewAsStore } from '../../../core/view-as/view-as.store';
 import { LoadingIndicatorComponent } from '../../../shared/components/loading-indicator/loading-indicator';
 import { RadarApiService } from '../radar-api.service';
 import { RadarLocationPayload, RadarParticipant, RadarPoint, RadarSnapshot, RadarStreamEvent } from '../radar.models';
@@ -22,6 +23,8 @@ type LeafletLayerGroup = import('leaflet').LayerGroup;
 })
 export class RadarPage implements OnDestroy {
   protected readonly portalStore = inject(PortalIdentityStore);
+  /** À la place d'un autre, la position de cet appareil ne doit jamais partir sous son nom. */
+  protected readonly viewedPerson = inject(ViewAsStore).person;
   private readonly radarApi = inject(RadarApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly mapElement = viewChild<ElementRef<HTMLElement>>('map');
@@ -187,6 +190,11 @@ export class RadarPage implements OnDestroy {
    */
   private startEvents() {
     if (this.streamActive || this.destroyed) {
+      return;
+    }
+    // `EventSource` ne porte aucun en-tête : le flux parlerait au nom du vrai compte.
+    if (this.viewedPerson()) {
+      this.startFallbackPolling();
       return;
     }
     this.streamActive = true;
@@ -388,7 +396,7 @@ export class RadarPage implements OnDestroy {
   }
 
   private sendLatestLocation() {
-    if (this.destroyed) {
+    if (this.destroyed || this.viewedPerson()) {
       return;
     }
     if (!this.lastLocation || this.locationState() !== 'ready') {

@@ -133,10 +133,21 @@ test.beforeEach(async ({ page }) => {
       '/api/admin/quest-tabs': [],
       '/api/admin/media': [],
       '/api/admin/allowed-emails': administrators,
+      '/api/admin/view-as': [
+        {
+          id: 'person-1',
+          email: 'limite@example.test',
+          adminLabel: null,
+          adventurerName: 'Baldric',
+          accessMode: 'ADVENTURER',
+          adminLevel: 'LIMITED',
+        },
+      ],
       '/api/admin/audit-logs': [
         {
           id: 'audit-e2e',
           actorEmail: 'admin@example.test',
+          impersonatedBy: null,
           action: 'QUEST_PUBLISHED',
           entityType: 'QUEST',
           entityId: 'QUEST_1',
@@ -270,6 +281,7 @@ const remainingAdminPages = [
   ['/admin/notebook', 'Gestion des quêtes'],
   ['/admin/media', 'Médiathèque'],
   ['/admin/administrators', 'Administrateurs autorisés'],
+  ['/admin/view-as', "Voir l'application comme un autre"],
   ['/admin/audit', "Journal d'audit"],
   ['/admin/settings', 'Paramètres du site'],
   ['/admin/radar', 'Radar'],
@@ -285,6 +297,9 @@ for (const [path, heading] of remainingAdminPages) {
     if (path === '/admin/settings') {
       await expect(page.getByRole('textbox', { name: 'Fuseau horaire (obligatoire)' })).toBeVisible();
       await expect(page.getByRole('combobox', { name: 'État du site' })).toBeVisible();
+    }
+    if (path === '/admin/view-as') {
+      await expect(page.getByRole('button', { name: 'Voir comme Baldric' })).toBeVisible();
     }
     if (path === '/admin/audit') {
       await expect(page.locator('.audit-list strong')).toHaveText('Quête publiée');

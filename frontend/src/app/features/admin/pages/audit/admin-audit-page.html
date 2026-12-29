@@ -16,7 +16,7 @@
               <strong>{{ log.action | adminLabel }}</strong>
               <time [attr.datetime]="log.createdAt">{{ log.createdAt | adminDateTime }}</time>
               <p>{{ log.summary }}</p>
-              <small>{{ log.actorEmail || 'acteur inconnu' }} - {{ log.entityType | adminLabel }} {{ log.entityId || '' }}</small>
+              <small>@if (log.impersonatedBy) {{{ log.impersonatedBy }} à la place de }{{ log.actorEmail || 'acteur inconnu' }} - {{ log.entityType | adminLabel }} {{ log.entityId || '' }}</small>
             </li>
           }
         </ol>

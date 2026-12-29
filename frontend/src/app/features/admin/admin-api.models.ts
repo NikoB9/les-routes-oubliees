@@ -3,6 +3,8 @@ import { AdminSection } from '../../core/auth/admin-session';
 export interface AdminAuditLog {
   id: string;
   actorEmail: string | null;
+  /** Administrateur général qui a agi à la place de `actorEmail`. */
+  impersonatedBy: string | null;
   action: string;
   entityType: string;
   entityId: string | null;

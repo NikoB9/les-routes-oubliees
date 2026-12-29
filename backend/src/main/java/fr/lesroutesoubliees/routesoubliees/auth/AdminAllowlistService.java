@@ -46,6 +46,11 @@ public class AdminAllowlistService {
 			.orElse(false);
 	}
 
+	@Transactional(readOnly = true)
+	public boolean isActiveGeneral(String email) {
+		return activeAccess(email).filter(AdminAccess::general).isPresent();
+	}
+
 	/** Droits de l'administrateur, vides s'il est inconnu ou inactif. */
 	@Transactional(readOnly = true)
 	Optional<AdminAccess> activeAccess(String email) {

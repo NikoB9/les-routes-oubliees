@@ -18,6 +18,8 @@ import { PublicContentCacheService } from './core/offline/public-content-cache.s
 import { PortalIdentityDialogComponent } from './core/portal/portal-identity-dialog';
 import { PortalIdentityStore } from './core/portal/portal-identity.store';
 import { PwaInstallPromptService } from './core/pwa/pwa-install-prompt.service';
+import { ViewAsBannerComponent } from './core/view-as/view-as-banner';
+import { ViewAsStore } from './core/view-as/view-as.store';
 import { ApplicationUpdateService } from './core/pwa/application-update.service';
 import { ApplicationUpdatePromptComponent } from './shared/components/application-update-prompt/application-update-prompt';
 import { LoadingIndicatorComponent } from './shared/components/loading-indicator/loading-indicator';
@@ -34,6 +36,7 @@ import { PwaInstallPromptComponent } from './shared/components/pwa-install-promp
     PublicHeaderComponent,
     PwaInstallPromptComponent,
     RouterOutlet,
+    ViewAsBannerComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -43,6 +46,7 @@ export class App {
   protected readonly pwaPrompt = inject(PwaInstallPromptService);
   protected readonly applicationUpdate = inject(ApplicationUpdateService);
   protected readonly accessSession = inject(CloudflareAccessSessionService);
+  protected readonly viewAs = inject(ViewAsStore);
 
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);

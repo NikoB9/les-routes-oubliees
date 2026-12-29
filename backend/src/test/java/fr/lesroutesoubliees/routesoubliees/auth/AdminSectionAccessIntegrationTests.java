@@ -80,6 +80,8 @@ class AdminSectionAccessIntegrationTests {
 		Map.entry("PUT /api/admin/home/messages/{id}", Set.of(AdminSection.HOME)),
 		Map.entry("POST /api/admin/home/messages/{id}/activate", Set.of(AdminSection.HOME)),
 		Map.entry("DELETE /api/admin/home/messages/{id}", Set.of(AdminSection.HOME)),
+		Map.entry("GET /api/admin/view-as", GENERAL_ONLY),
+		Map.entry("POST /api/admin/view-as", GENERAL_ONLY),
 		Map.entry("POST /api/admin/ledger/repayments/{id}/acceptance", Set.of(AdminSection.LEDGER)),
 		Map.entry("DELETE /api/admin/ledger/repayments/{id}", Set.of(AdminSection.LEDGER)),
 		Map.entry("GET /api/admin/ledger", Set.of(AdminSection.LEDGER)),

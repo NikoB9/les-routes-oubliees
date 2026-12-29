@@ -3,10 +3,13 @@ package fr.lesroutesoubliees.routesoubliees.audit;
 import java.util.List;
 
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
+import fr.lesroutesoubliees.routesoubliees.shared.security.CloudflareAccessPrincipal;
 
 @Service
 public class AuditService {
@@ -23,6 +26,7 @@ public class AuditService {
 	public void record(String actorEmail, String action, String entityType, String entityId, String summary) {
 		auditLogs.save(new AuditLog(
 			normalize(actorEmail),
+			impersonatedBy(),
 			normalizeRequired(action, "UNKNOWN_ACTION"),
 			normalizeRequired(entityType, "UNKNOWN_ENTITY"),
 			normalize(entityId),
@@ -35,6 +39,14 @@ public class AuditService {
 		return auditLogs.findAllByOrderByCreatedAtDesc(PageRequest.of(0, pageSize)).stream()
 			.map(AdminAuditLogResponse::from)
 			.toList();
+	}
+
+	/** Lu ici et non chez les appelants : aucune action ne peut oublier de le signaler. */
+	private String impersonatedBy() {
+		var authentication = SecurityContextHolder.getContext().getAuthentication();
+		return authentication != null && authentication.getPrincipal() instanceof CloudflareAccessPrincipal principal
+			? principal.impersonatedBy()
+			: null;
 	}
 
 	private String normalize(String value) {

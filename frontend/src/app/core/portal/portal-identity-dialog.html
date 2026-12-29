@@ -45,6 +45,12 @@
   @else {
     <app-loading-indicator label="Recherche des aventuriers disponibles." />
   }
+
+  <!-- Le dialogue rend le bandeau inerte : sans cette sortie, l'administrateur serait bloqué ici. -->
+  @if (viewAs.person(); as person) {
+    <p>Vous êtes à la place de {{ person.name }} : ce choix vaudra pour cette personne.</p>
+    <button type="button" class="secondary" (click)="viewAs.leave()">Revenir à mon compte</button>
+  }
 </dialog>
 
 <dialog

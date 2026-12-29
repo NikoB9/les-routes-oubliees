@@ -23,6 +23,7 @@ describe('adminRoutes', () => {
       'notebook',
       'media',
       'administrators',
+      'view-as',
       'audit',
       'radar',
       'portal',
