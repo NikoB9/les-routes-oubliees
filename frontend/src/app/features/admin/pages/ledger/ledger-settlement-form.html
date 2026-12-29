@@ -19,7 +19,9 @@
       >
         <option value="">Choisir…</option>
         @for (participant of participants(); track participant.id) {
-          <option [value]="participant.id">{{ participant.name }}</option>
+          <option [value]="participant.id">
+            {{ participant | participantLabel }}
+          </option>
         }
       </select>
       @if (errors().from; as error) {
@@ -38,7 +40,9 @@
       >
         <option value="">Choisir…</option>
         @for (participant of participants(); track participant.id) {
-          <option [value]="participant.id">{{ participant.name }}</option>
+          <option [value]="participant.id">
+            {{ participant | participantLabel }}
+          </option>
         }
       </select>
       @if (errors().to; as error) {

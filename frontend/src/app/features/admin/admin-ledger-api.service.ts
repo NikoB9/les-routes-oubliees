@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import {
   AdminLedger,
+  AdminLedgerExpense,
   AdminLedgerExpenseUpsert,
   AdminLedgerSettlementCreate,
 } from './admin-ledger-api.models';
@@ -22,8 +23,12 @@ export class AdminLedgerApiService {
     return this.http.post<AdminLedger>(`${LEDGER_URL}/expenses`, payload);
   }
 
-  updateExpense(id: string, payload: AdminLedgerExpenseUpsert) {
-    return this.http.put<AdminLedger>(`${LEDGER_URL}/expenses/${encodeURIComponent(id)}`, payload);
+  /** Refusé si la dépense a changé depuis `read`, la version affichée. */
+  updateExpense(read: AdminLedgerExpense, expense: AdminLedgerExpenseUpsert) {
+    return this.http.put<AdminLedger>(`${LEDGER_URL}/expenses/${encodeURIComponent(read.id)}`, {
+      expectedUpdatedAt: read.updatedAt,
+      expense,
+    });
   }
 
   deleteExpense(id: string) {

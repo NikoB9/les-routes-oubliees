@@ -5,12 +5,13 @@ import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { AdminLedgerParticipant, AdminLedgerSettlementCreate } from '../../admin-ledger-api.models';
 import { todayIsoDay } from '../../shared/admin-format.utils';
 import { SettlementErrors, readSettlement } from './ledger-drafts';
+import { LedgerParticipantLabelPipe } from './ledger-participant-label.pipe';
 
 const NO_ERRORS: SettlementErrors = {};
 
 @Component({
   selector: 'app-ledger-settlement-form',
-  imports: [ReactiveFormsModule],
+  imports: [LedgerParticipantLabelPipe, ReactiveFormsModule],
   templateUrl: './ledger-settlement-form.html',
   styleUrls: ['../../shared/admin-page-base.css', './ledger-forms.css'],
 })

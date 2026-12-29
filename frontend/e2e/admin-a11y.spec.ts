@@ -84,9 +84,9 @@ const ledger = {
   ],
   transfers: [{ from: baldric, to: aurelune, amountCents: 2000 }],
   participants: [
-    { id: 'p-1', name: 'Aurelune', adventurerId: 'adventurer-1', removable: false },
-    { id: 'p-2', name: 'Baldric', adventurerId: 'adventurer-2', removable: false },
-    { id: 'p-3', name: 'Odile', adventurerId: null, removable: true },
+    { id: 'p-1', name: 'Aurelune', adventurerId: 'adventurer-1', hidden: false, removable: false },
+    { id: 'p-2', name: 'Baldric', adventurerId: 'adventurer-2', hidden: true, removable: false },
+    { id: 'p-3', name: 'Odile', adventurerId: null, hidden: false, removable: true },
   ],
   expenses: [
     {
@@ -100,6 +100,7 @@ const ledger = {
         { ...aurelune, shares: 1, owedCents: 1000 },
         { ...baldric, shares: 2, owedCents: 2000 },
       ],
+      updatedAt: '2026-12-20T10:00:00Z',
     },
   ],
   settlements: [

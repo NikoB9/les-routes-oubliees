@@ -115,6 +115,7 @@ class LedgerIntegrationTests {
 			.andExpect(jsonPath("$.participants[*].name", contains("Aline des Brumes", "Malo Fer-de-Clef", "Personnage masqué", "Le guide")))
 			.andExpect(jsonPath("$.participants[0].adventurerId").value(ALINE))
 			.andExpect(jsonPath("$.participants[3].adventurerId").isEmpty())
+			.andExpect(jsonPath("$.participants[*].hidden", contains(false, false, true, false)))
 			.andExpect(jsonPath("$.participants[*].removable", contains(false, false, false, true)));
 	}
 
@@ -146,8 +147,9 @@ class LedgerIntegrationTests {
 			.andExpect(jsonPath("$.participants[3].removable").value(false));
 		var id = onlyId("ledger_expenses");
 
-		write(put("/api/admin/ledger/expenses/" + id), expense("Auberge et repas", 1000, malo, "SHARES",
-				split(aline, 3, null), split(guide, 1, null)))
+		var firstVersion = expenseVersion();
+		write(put("/api/admin/ledger/expenses/" + id), update(firstVersion, expense("Auberge et repas", 1000, malo, "SHARES",
+				split(aline, 3, null), split(guide, 1, null))))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.expenses", hasSize(1)))
 			.andExpect(jsonPath("$.expenses[0].id").value(id))
@@ -156,8 +158,16 @@ class LedgerIntegrationTests {
 			.andExpect(jsonPath("$.expenses[0].splits[*].owedCents", contains(750, 250)))
 			.andExpect(jsonPath("$.balances[*].balanceCents", contains(-750, 1000, -250)));
 
-		write(put("/api/admin/ledger/expenses/" + id), expense("Auberge", 1000, malo, "AMOUNTS",
-				split(aline, null, 1000), split(guide, null, 0)))
+		// Un ecran reste sur la premiere version ne doit pas annuler la modification.
+		write(put("/api/admin/ledger/expenses/" + id), update(firstVersion, expense("Auberge", 3000, aline, "EQUAL",
+				split(malo, null, null))))
+			.andExpect(status().isConflict());
+		mvc.perform(get("/api/admin/ledger").with(user("admin@example.invalid").roles("USER", "ADMIN")))
+			.andExpect(jsonPath("$.expenses[0].label").value("Auberge et repas"))
+			.andExpect(jsonPath("$.expenses[0].splits[*].owedCents", contains(750, 250)));
+
+		write(put("/api/admin/ledger/expenses/" + id), update(expenseVersion(), expense("Auberge", 1000, malo, "AMOUNTS",
+				split(aline, null, 1000), split(guide, null, 0))))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.expenses[0].splits[*].owedCents", contains(1000, 0)))
 			.andExpect(jsonPath("$.balances", hasSize(3)))
@@ -302,7 +312,8 @@ class LedgerIntegrationTests {
 	@Test
 	void answersNotFoundForUnknownEntries() throws Exception {
 		write(put("/api/admin/ledger/expenses/" + UNKNOWN),
-			expense("Repas", 1000, aline, "EQUAL", split(malo, null, null))).andExpect(status().isNotFound());
+			update("2026-12-29T10:00:00Z", expense("Repas", 1000, aline, "EQUAL", split(malo, null, null))))
+			.andExpect(status().isNotFound());
 		write(delete("/api/admin/ledger/expenses/" + UNKNOWN), null).andExpect(status().isNotFound());
 		write(delete("/api/admin/ledger/settlements/" + UNKNOWN), null).andExpect(status().isNotFound());
 		write(put("/api/admin/ledger/participants/" + UNKNOWN), "{\"name\": \"X\"}").andExpect(status().isNotFound());
@@ -420,6 +431,17 @@ class LedgerIntegrationTests {
 		return """
 			{"label": "%s", "amountCents": %s, "paidBy": "%s", "spentOn": %s, "splitMode": "%s", "splits": [%s]}
 			""".formatted(label, amount, paidBy, spentOn, mode, String.join(",", splits));
+	}
+
+	private String update(String expectedUpdatedAt, String expense) {
+		return "{\"expectedUpdatedAt\": \"%s\", \"expense\": %s}".formatted(expectedUpdatedAt, expense);
+	}
+
+	/** Version telle que l'API la publie, donc telle qu'un client la renvoie. */
+	private String expenseVersion() throws Exception {
+		var body = mvc.perform(get("/api/admin/ledger").with(user("admin@example.invalid").roles("USER", "ADMIN")))
+			.andReturn().getResponse().getContentAsString();
+		return json.readTree(body).at("/expenses/0/updatedAt").asString();
 	}
 
 	private String split(String participantId, Object shares, Object amountCents) {

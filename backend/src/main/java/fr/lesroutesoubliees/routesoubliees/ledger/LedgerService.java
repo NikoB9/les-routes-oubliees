@@ -87,16 +87,19 @@ class LedgerService {
 	}
 
 	@Transactional
-	void updateExpense(UUID id, LedgerExpenseRequest request, String actorEmail) {
+	void updateExpense(UUID id, LedgerExpenseUpdateRequest update, String actorEmail) {
+		var request = update.expense();
 		requireFourDigitYear(request.spentOn());
 		var splits = computeSplits(request);
 		var updated = jdbc.update("""
 			update ledger_expenses
 			set label = ?, amount_cents = ?, paid_by = ?, spent_on = ?, split_mode = ?, updated_at = ?
-			where id = ?
+			where id = ? and updated_at = ?
 			""", request.label().trim(), request.amountCents(), request.paidBy(), request.spentOn(),
-			request.splitMode().name(), now(), id);
-		requireFound(updated, "Dépense introuvable.");
+			request.splitMode().name(), now(), id, update.expectedUpdatedAt());
+		if (updated == 0) {
+			throw missingOrOutdated(id);
+		}
 		jdbc.update("delete from ledger_expense_splits where expense_id = ?", id);
 		insertSplits(id, splits);
 		audit.record(actorEmail, "LEDGER_EXPENSE_UPDATED", "LEDGER_EXPENSE", id.toString(), "Dépense modifiée");
@@ -197,7 +200,7 @@ class LedgerService {
 					participantId, rs.getObject("shares", Integer.class), rs.getLong("owed_cents")));
 		});
 		var expenses = jdbc.query("""
-			select id, label, amount_cents, paid_by, spent_on, split_mode
+			select id, label, amount_cents, paid_by, spent_on, split_mode, updated_at
 			from ledger_expenses
 			order by spent_on desc, created_at desc, id
 			""", (rs, rowNum) -> {
@@ -213,7 +216,8 @@ class LedgerService {
 				people.stream()
 					.map((person) -> expenseSplits.get(person.id()))
 					.filter(Objects::nonNull)
-					.toList());
+					.toList(),
+				rs.getObject("updated_at", OffsetDateTime.class));
 		});
 		var settlements = jdbc.query("""
 			select id, from_participant, to_participant, amount_cents, settled_on
@@ -266,7 +270,8 @@ class LedgerService {
 					people.get(split.participantId()).name(),
 					split.shares(),
 					split.owedCents()))
-				.toList());
+				.toList(),
+			expense.updatedAt());
 	}
 
 	/** {@code +999999999-01-01} est lisible par Java, mais ni par PostgreSQL ni par l'interface. */
@@ -274,6 +279,15 @@ class LedgerService {
 		if (date.getYear() < 1 || date.getYear() > 9999) {
 			throw badRequest("La date doit être au format AAAA-MM-JJ.");
 		}
+	}
+
+	private ResponseStatusException missingOrOutdated(UUID expenseId) {
+		var exists = jdbc.queryForObject(
+			"select exists (select 1 from ledger_expenses where id = ?)", Boolean.class, expenseId);
+		return exists
+			? new ResponseStatusException(HttpStatus.CONFLICT,
+				"Cette dépense a été modifiée entre-temps. Rechargez la page avant de la reprendre.")
+			: new ResponseStatusException(HttpStatus.NOT_FOUND, "Dépense introuvable.");
 	}
 
 	private void requireFound(int affectedRows, String detail) {

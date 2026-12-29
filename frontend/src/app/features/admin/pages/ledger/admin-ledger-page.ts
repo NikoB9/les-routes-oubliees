@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable } from 'rxjs';
+import { Observable, switchMap, throwError } from 'rxjs';
 
 import { LoadingIndicatorComponent } from '../../../../shared/components/loading-indicator/loading-indicator';
 import { formatEuroCents } from '../../../../shared/utilities/euro';
@@ -40,6 +40,15 @@ interface Confirmation {
   write: Write;
 }
 
+/** Le transfert proposé a disparu des comptes entre l'affichage et la confirmation. */
+class TransferOutdatedError extends Error {
+  constructor(readonly ledger: AdminLedger) {
+    super();
+  }
+}
+
+const TRANSFER_OUTDATED =
+  'Rien n’a été inscrit : les comptes ont changé entre-temps, peut-être parce que ce remboursement est déjà noté. Voici les comptes à jour.';
 const LOAD_ERROR = 'Impossible de charger les comptes.';
 const WRITE_REFUSED = 'Cette opération a été refusée.';
 const OUTCOME_UNKNOWN_RELOADED =
@@ -138,17 +147,36 @@ export class AdminLedgerPage {
       confirmLabel: 'Inscrire le remboursement',
       write: {
         area: 'transfers',
-        request: () => this.api.createSettlement(payload),
+        request: () => this.settleIfStillDue(payload),
         success: `Remboursement de ${from.name} à ${to.name} inscrit.`,
       },
     });
   }
 
-  protected saveExpense({ id, payload }: ExpenseSubmission): void {
+  /** Un autre administrateur a pu noter ce remboursement depuis l'affichage de la page. */
+  private settleIfStillDue(payload: AdminLedgerSettlementCreate): Observable<AdminLedger> {
+    return this.api.getLedger().pipe(
+      switchMap((ledger) => {
+        const stillDue = ledger.transfers.some(
+          ({ from, to, amountCents }) =>
+            from.participantId === payload.from &&
+            to.participantId === payload.to &&
+            amountCents === payload.amountCents,
+        );
+        return stillDue
+          ? this.api.createSettlement(payload)
+          : throwError(() => new TransferOutdatedError(ledger));
+      }),
+    );
+  }
+
+  protected saveExpense({ replaces, payload }: ExpenseSubmission): void {
     this.write({
       area: 'expenses',
       request: () =>
-        id === null ? this.api.createExpense(payload) : this.api.updateExpense(id, payload),
+        replaces === null
+          ? this.api.createExpense(payload)
+          : this.api.updateExpense(replaces, payload),
       success: `Dépense « ${payload.label} » enregistrée.`,
       onSuccess: () => this.expenseForm()?.edit(null),
     });
@@ -266,7 +294,11 @@ export class AdminLedgerPage {
         this.feedback.set({ area, kind: 'success', message: success });
       },
       error: (error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500) {
+        if (error instanceof TransferOutdatedError) {
+          this.ledger.set(error.ledger);
+          this.busy.set(false);
+          this.reject(area, TRANSFER_OUTDATED);
+        } else if (error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500) {
           this.busy.set(false);
           this.reject(area, problemDetail(error, WRITE_REFUSED));
         } else {

@@ -7,6 +7,8 @@ export interface AdminLedgerParticipant {
   name: string;
   /** `null` : participant externe, ajouté à la main et sans fiche d'aventurier. */
   adventurerId: string | null;
+  /** Fiche d'aventurier masquée : entrer dans les comptes rend son nom visible de tous. */
+  hidden: boolean;
   removable: boolean;
 }
 
@@ -23,6 +25,8 @@ export interface AdminLedgerExpense {
   spentOn: string;
   splitMode: LedgerSplitMode;
   splits: AdminLedgerSplit[];
+  /** Version lue, à renvoyer telle quelle pour modifier la dépense. */
+  updatedAt: string;
 }
 
 export interface AdminLedgerSettlement {

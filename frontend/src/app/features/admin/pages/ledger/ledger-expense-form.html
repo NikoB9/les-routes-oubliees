@@ -51,7 +51,9 @@
       >
         <option value="">Choisir…</option>
         @for (participant of participants(); track participant.id) {
-          <option [value]="participant.id">{{ participant.name }}</option>
+          <option [value]="participant.id">
+            {{ participant | participantLabel }}
+          </option>
         }
       </select>
       @if (errors().paidBy; as error) {
@@ -88,16 +90,22 @@
   @let splitMode = form.controls.splitMode.value;
   <fieldset [attr.aria-describedby]="errors().split ? 'ledger-expense-split-error' : null">
     <legend>Personnes concernées</legend>
+    @if (someHidden()) {
+      <p class="field-hint">
+        Une fiche masquée n’est pas cochée d’office : l’ajouter aux comptes rend son nom visible de toute
+        la Compagnie.
+      </p>
+    }
     <ul class="people">
       @for (participant of participants(); track participant.id) {
-        @let controls = row(participant.id).controls;
+        @let controls = row(participant).controls;
         @let rowError = errors().rows[participant.id];
         @let previewCents = preview().get(participant.id);
         @let errorId = 'ledger-expense-row-error-' + participant.id;
         <li>
           <label class="choice">
             <input type="checkbox" [formControl]="controls.selected" />
-            <span>{{ participant.name }}</span>
+            <span>{{ participant | participantLabel }}</span>
           </label>
           @if (controls.selected.value) {
             @switch (splitMode) {

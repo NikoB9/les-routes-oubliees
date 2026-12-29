@@ -24,6 +24,7 @@ import {
   readExpense,
   remainingCents,
 } from './ledger-drafts';
+import { LedgerParticipantLabelPipe } from './ledger-participant-label.pipe';
 
 type SplitRow = FormGroup<{
   selected: FormControl<boolean>;
@@ -33,7 +34,7 @@ type SplitRow = FormGroup<{
 
 export interface ExpenseSubmission {
   /** `null` pour une nouvelle dépense. */
-  id: string | null;
+  replaces: AdminLedgerExpense | null;
   payload: AdminLedgerExpenseUpsert;
 }
 
@@ -41,7 +42,7 @@ const NO_ERRORS: ExpenseErrors = { rows: {} };
 
 @Component({
   selector: 'app-ledger-expense-form',
-  imports: [EuroPipe, ReactiveFormsModule],
+  imports: [EuroPipe, LedgerParticipantLabelPipe, ReactiveFormsModule],
   templateUrl: './ledger-expense-form.html',
   styleUrls: ['../../shared/admin-page-base.css', './ledger-forms.css', './ledger-expense-form.css'],
 })
@@ -76,13 +77,14 @@ export class LedgerExpenseFormComponent {
     this.formChanges();
     this.editing();
     const { label, amount, paidBy, spentOn, splitMode } = this.form.getRawValue();
-    const rows = this.participants().map(({ id }) => ({
-      participantId: id,
-      ...this.row(id).getRawValue(),
+    const rows = this.participants().map((participant) => ({
+      participantId: participant.id,
+      ...this.row(participant).getRawValue(),
     }));
     return { label, amount, paidBy, spentOn, splitMode, rows };
   });
 
+  protected readonly someHidden = computed(() => this.participants().some(({ hidden }) => hidden));
   protected readonly preview = computed(() => previewSplit(this.draft()));
   protected readonly errors = computed(() => {
     const reading = readExpense(this.draft());
@@ -134,23 +136,24 @@ export class LedgerExpenseFormComponent {
     this.wasSubmitted.set(true);
     const reading = readExpense(this.draft());
     if (reading.ok) {
-      this.submitted.emit({ id: this.editing()?.id ?? null, payload: reading.payload });
+      this.submitted.emit({ replaces: this.editing(), payload: reading.payload });
     } else {
       this.rejected.emit('La dépense contient des erreurs. Corrigez les champs signalés.');
     }
   }
 
   /**
-   * Un participant peut arriver pendant la saisie : sa ligne naît à la demande. Tout le monde
-   * est coché sur un formulaire vierge, personne ne s'ajoute à une répartition déjà commencée.
+   * Un participant peut arriver pendant la saisie : sa ligne naît à la demande. Sur un
+   * formulaire vierge, tout le monde est coché sauf les fiches masquées, dont le nom ne doit pas
+   * devenir public par défaut. Personne ne s'ajoute à une répartition déjà commencée.
    */
-  protected row(participantId: string): SplitRow {
+  protected row({ id, hidden }: AdminLedgerParticipant): SplitRow {
     const rows = this.form.controls.rows;
-    if (!rows.controls[participantId]) {
-      const selected = this.editing() === null && !this.form.dirty;
-      rows.addControl(participantId, this.buildRow(selected, 1, ''), { emitEvent: false });
+    if (!rows.controls[id]) {
+      const selected = !hidden && this.editing() === null && !this.form.dirty;
+      rows.addControl(id, this.buildRow(selected, 1, ''), { emitEvent: false });
     }
-    return rows.controls[participantId];
+    return rows.controls[id];
   }
 
   private buildRow(selected: boolean, shares: number, amount: string): SplitRow {

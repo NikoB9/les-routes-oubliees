@@ -1,6 +1,7 @@
 package fr.lesroutesoubliees.routesoubliees.ledger;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -17,7 +18,8 @@ record LedgerTransfer(LedgerPerson from, LedgerPerson to, long amountCents) {
 record LedgerSummaryResponse(long totalCents, List<LedgerBalance> balances, List<LedgerTransfer> transfers) {
 }
 
-record LedgerParticipant(UUID id, String name, UUID adventurerId, boolean removable) {
+/** {@code hidden} : aventurier a la fiche masquee, dont le nom devient public s'il entre dans les comptes. */
+record LedgerParticipant(UUID id, String name, UUID adventurerId, boolean hidden, boolean removable) {
 }
 
 record LedgerExpenseSplitResponse(UUID participantId, String name, Integer shares, long owedCents) {
@@ -30,7 +32,8 @@ record LedgerExpenseResponse(
 	LedgerPerson paidBy,
 	LocalDate spentOn,
 	LedgerSplitMode splitMode,
-	List<LedgerExpenseSplitResponse> splits
+	List<LedgerExpenseSplitResponse> splits,
+	OffsetDateTime updatedAt
 ) {
 }
 

@@ -80,6 +80,7 @@ public class LedgerParticipantService {
 	List<LedgerParticipant> listInLedgerOrder() {
 		return jdbc.query("""
 			select lp.id, lp.adventurer_id, coalesce(a.name, lp.external_name) as name,
+			       coalesce(not a.visible, false) as hidden,
 			       lp.adventurer_id is null and not %s as removable
 			from ledger_participants lp
 			left join adventurers a on a.id = lp.adventurer_id
@@ -89,6 +90,7 @@ public class LedgerParticipantService {
 				rs.getObject("id", UUID.class),
 				rs.getString("name"),
 				rs.getObject("adventurer_id", UUID.class),
+				rs.getBoolean("hidden"),
 				rs.getBoolean("removable")));
 	}
 

@@ -161,10 +161,10 @@ class LedgerCalculatorTests {
 	}
 
 	private List<LedgerParticipant> participants(UUID... ids) {
-		return List.of(ids).stream().map((id) -> new LedgerParticipant(id, id.toString(), null, false)).toList();
+		return List.of(ids).stream().map((id) -> new LedgerParticipant(id, id.toString(), null, false, false)).toList();
 	}
 
 	private Expense expense(UUID paidBy, long amountCents, Split... splits) {
-		return new Expense(UUID.randomUUID(), "Depense", amountCents, paidBy, DAY, LedgerSplitMode.EQUAL, List.of(splits));
+		return new Expense(UUID.randomUUID(), "Depense", amountCents, paidBy, DAY, LedgerSplitMode.EQUAL, List.of(splits), null);
 	}
 }

@@ -17,9 +17,9 @@ const LEDGER: AdminLedger = {
   ],
   transfers: [{ from: SORNE, to: MAELIS, amountCents: 2000 }],
   participants: [
-    { id: 'p-1', name: 'Maelis', adventurerId: 'a-1', removable: false },
-    { id: 'p-2', name: 'Sorne', adventurerId: 'a-2', removable: false },
-    { id: 'p-3', name: 'Odile', adventurerId: null, removable: true },
+    { id: 'p-1', name: 'Maelis', adventurerId: 'a-1', hidden: false, removable: false },
+    { id: 'p-2', name: 'Sorne', adventurerId: 'a-2', hidden: false, removable: false },
+    { id: 'p-3', name: 'Odile', adventurerId: null, hidden: false, removable: true },
   ],
   expenses: [
     {
@@ -33,6 +33,7 @@ const LEDGER: AdminLedger = {
         { ...MAELIS, shares: 1, owedCents: 1000 },
         { ...SORNE, shares: 2, owedCents: 2000 },
       ],
+      updatedAt: '2026-12-20T10:00:00.123456Z',
     },
   ],
   settlements: [
@@ -108,6 +109,28 @@ describe('AdminLedgerPage', () => {
 
   const SETTLE = 'Marquer comme remboursé : Sorne doit 20,00 € à Maelis';
 
+  it("ne coche pas d'office un aventurier à la fiche masquée", () => {
+    const page = open({
+      ...LEDGER,
+      participants: [
+        ...LEDGER.participants,
+        { id: 'p-9', name: 'Inconnue', adventurerId: 'a-9', hidden: true, removable: false },
+      ],
+    });
+    const people = Array.from(page.root.querySelectorAll('.people li')).map((item) => ({
+      name: item.textContent?.trim().replace(/\s+/g, ' '),
+      checked: item.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked,
+    }));
+
+    expect(people).toEqual([
+      { name: 'Maelis', checked: true },
+      { name: 'Sorne', checked: true },
+      { name: 'Odile', checked: true },
+      { name: 'Inconnue (fiche masquée)', checked: false },
+    ]);
+    expect(page.text()).toContain('rend son nom visible de toute la Compagnie');
+  });
+
   it('inscrit un transfert proposé une seule fois, après confirmation', () => {
     const page = open();
     page.click(SETTLE);
@@ -118,6 +141,7 @@ describe('AdminLedgerPage', () => {
     expect(page.button(SETTLE).disabled).toBe(true);
     page.button(SETTLE).click();
     page.confirm();
+    http.expectOne(URL).flush(LEDGER);
 
     const request = http.expectOne(`${URL}/settlements`);
     expect(request.request.body).toEqual({
@@ -133,10 +157,24 @@ describe('AdminLedgerPage', () => {
     expect(document.activeElement?.textContent).toContain('Remboursement de Sorne à Maelis inscrit');
   });
 
+  it('n’inscrit rien quand un autre administrateur a déjà noté le remboursement', () => {
+    const page = open();
+    page.click(SETTLE);
+    page.confirm();
+    http.expectOne(URL).flush(SETTLED);
+    page.update();
+
+    http.expectNone(`${URL}/settlements`);
+    expect(page.text()).toContain('Tout est réglé');
+    expect(document.activeElement?.textContent).toContain('Rien n’a été inscrit');
+    expect(page.button('Ajouter la dépense').disabled).toBe(false);
+  });
+
   it('relit les comptes quand l’issue d’un remboursement est inconnue', () => {
     const page = open();
     page.click(SETTLE);
     page.confirm();
+    http.expectOne(URL).flush(LEDGER);
     http.expectOne(`${URL}/settlements`).error(new ProgressEvent('timeout'));
     page.update();
     expect(page.button(SETTLE).disabled).toBe(true);
@@ -152,6 +190,7 @@ describe('AdminLedgerPage', () => {
     const page = open();
     page.click(SETTLE);
     page.confirm();
+    http.expectOne(URL).flush(LEDGER);
     http.expectOne(`${URL}/settlements`).flush({}, { status: 502, statusText: 'Bad Gateway' });
     http.expectOne(URL).error(new ProgressEvent('error'));
     page.update();
@@ -240,7 +279,8 @@ describe('AdminLedgerPage', () => {
 
     const request = http.expectOne(`${URL}/expenses/e-1`);
     expect(request.request.method).toBe('PUT');
-    expect(request.request.body.splits).toEqual([
+    expect(request.request.body.expectedUpdatedAt).toBe('2026-12-20T10:00:00.123456Z');
+    expect(request.request.body.expense.splits).toEqual([
       { participantId: 'p-1', shares: 1, amountCents: null },
       { participantId: 'p-2', shares: 3, amountCents: null },
     ]);
@@ -260,7 +300,7 @@ describe('AdminLedgerPage', () => {
       ...LEDGER,
       participants: [
         ...LEDGER.participants,
-        { id: 'p-4', name: 'Le cocher', adventurerId: null, removable: true },
+        { id: 'p-4', name: 'Le cocher', adventurerId: null, hidden: false, removable: true },
       ],
     });
     page.update();

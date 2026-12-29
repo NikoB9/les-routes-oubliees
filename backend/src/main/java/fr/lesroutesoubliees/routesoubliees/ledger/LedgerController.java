@@ -69,7 +69,7 @@ class AdminLedgerController {
 	@PutMapping("/expenses/{id}")
 	ResponseEntity<AdminLedgerResponse> updateExpense(
 		@PathVariable UUID id,
-		@Valid @RequestBody LedgerExpenseRequest request,
+		@Valid @RequestBody LedgerExpenseUpdateRequest request,
 		Authentication authentication
 	) {
 		ledger.updateExpense(id, request, identity.email(authentication));

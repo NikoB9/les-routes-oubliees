@@ -1,6 +1,7 @@
 package fr.lesroutesoubliees.routesoubliees.ledger;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -38,6 +39,13 @@ record LedgerExpenseRequest(
 	@NotNull @JsonFormat(pattern = "uuuu-MM-dd", lenient = OptBoolean.FALSE) LocalDate spentOn,
 	@NotNull LedgerSplitMode splitMode,
 	@NotEmpty List<@NotNull @Valid LedgerSplitRequest> splits
+) {
+}
+
+/** {@code expectedUpdatedAt} : version lue par l'appelant, pour ne pas ecraser celle d'un autre. */
+record LedgerExpenseUpdateRequest(
+	@NotNull OffsetDateTime expectedUpdatedAt,
+	@NotNull @Valid LedgerExpenseRequest expense
 ) {
 }
 

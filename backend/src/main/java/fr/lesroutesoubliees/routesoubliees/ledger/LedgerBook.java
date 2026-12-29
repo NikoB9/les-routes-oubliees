@@ -1,6 +1,7 @@
 package fr.lesroutesoubliees.routesoubliees.ledger;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -18,7 +19,8 @@ record LedgerBook(List<LedgerParticipant> participants, List<Expense> expenses, 
 		UUID paidBy,
 		LocalDate spentOn,
 		LedgerSplitMode splitMode,
-		List<Split> splits
+		List<Split> splits,
+		OffsetDateTime updatedAt
 	) {
 	}
 
