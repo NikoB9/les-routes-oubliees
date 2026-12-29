@@ -10,8 +10,16 @@ export const adminAuthGuard: CanActivateFn = () => {
 
   return authService.currentSession().pipe(
     map((session) => (session.authenticated ? true : router.createUrlTree(['/admin/forbidden']))),
-    catchError(() => of(router.createUrlTree(['/admin/forbidden'], {
-      queryParams: { error: 'access_denied' },
-    }))),
+    // Le service oublie les droits sur un refus. S'il en reste, seule la lecture a échoué :
+    // une coupure réseau entre deux onglets ne doit pas passer pour un accès refusé.
+    catchError(() =>
+      of(
+        authService.session()
+          ? true
+          : router.createUrlTree(['/admin/forbidden'], {
+              queryParams: { error: 'access_denied' },
+            }),
+      ),
+    ),
   );
 };

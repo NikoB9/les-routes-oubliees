@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
     <section class="admin-panel" aria-labelledby="admin-not-found-title">
       <h1 id="admin-not-found-title">Section d’administration indisponible</h1>
       <p>Cette rubrique n’existe pas ou n’est plus disponible.</p>
-      <a routerLink="/admin/dashboard">Revenir au tableau de bord</a>
+      <a routerLink="/admin">Revenir à l’administration</a>
     </section>
   `,
   styles: `

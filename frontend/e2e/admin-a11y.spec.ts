@@ -51,6 +51,29 @@ const company = {
   updatedAt: '2026-09-14T10:00:00Z',
 };
 
+const administrators = [
+  {
+    id: 'administrator-general',
+    email: 'admin@example.test',
+    label: 'Organisation',
+    active: true,
+    general: true,
+    sections: [],
+    createdAt: '2026-09-14T10:00:00Z',
+    updatedAt: '2026-09-14T10:00:00Z',
+  },
+  {
+    id: 'administrator-limited',
+    email: 'limite@example.test',
+    label: null,
+    active: true,
+    general: false,
+    sections: ['MAP', 'MEDIA'],
+    createdAt: '2026-09-14T10:00:00Z',
+    updatedAt: '2026-09-14T10:00:00Z',
+  },
+];
+
 async function fulfillJson(route: Route, body: unknown) {
   await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 }
@@ -59,14 +82,19 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/admin/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
     const responses: Readonly<Record<string, unknown>> = {
-      '/api/admin/me': { authenticated: true, email: 'admin@example.test' },
+      '/api/admin/me': {
+        authenticated: true,
+        email: 'admin@example.test',
+        general: true,
+        sections: [],
+      },
       '/api/admin/group': company,
       '/api/admin/adventurers': [],
       '/api/admin/map-views': [],
       '/api/admin/map-markers': [],
       '/api/admin/quest-tabs': [],
       '/api/admin/media': [],
-      '/api/admin/allowed-emails': [],
+      '/api/admin/allowed-emails': administrators,
       '/api/admin/audit-logs': [
         {
           id: 'audit-e2e',
@@ -226,3 +254,50 @@ for (const [path, heading] of remainingAdminPages) {
     expect(await seriousAccessibilityViolations(page)).toEqual([]);
   });
 }
+
+test('@a11y administrators page restricts a new administrator to chosen tabs', async ({ page }) => {
+  await page.goto('/admin/administrators', { waitUntil: 'domcontentloaded' });
+  const form = page.getByRole('form', { name: 'Ajouter un administrateur' });
+  const limitedTabs = page
+    .getByRole('listitem')
+    .filter({ hasText: 'limite@example.test' })
+    .getByRole('group', { name: 'Onglets ouverts (au moins un)' });
+
+  await expect(limitedTabs.getByRole('checkbox', { name: 'Carte' })).toBeChecked();
+  await expect(limitedTabs.getByRole('checkbox', { name: 'Audit' })).not.toBeChecked();
+
+  await form.getByLabel('Email administrateur vérifié (obligatoire)').fill('nouveau@example.test');
+  await form.getByRole('button', { name: 'Ajouter l’administrateur' }).click();
+  await expect(page.locator('#administrators-error-summary')).toBeFocused();
+  await expect(form.getByRole('group', { name: 'Onglets ouverts (au moins un)' })).toHaveAccessibleDescription(
+    /Cochez au moins un onglet/,
+  );
+  expect(await seriousAccessibilityViolations(page)).toEqual([]);
+
+  await form.getByRole('radio', { name: /Administrateur général/ }).check();
+  await expect(form.getByRole('checkbox')).toHaveCount(0);
+});
+
+test('@a11y a limited administrator only reaches the tabs opened to them', async ({ page }) => {
+  await page.route('**/api/admin/me', (route) =>
+    fulfillJson(route, {
+      authenticated: true,
+      email: 'limite@example.test',
+      general: false,
+      sections: ['MAP', 'MEDIA'],
+    }),
+  );
+
+  await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/admin\/media$/);
+  const navigation = page.getByRole('navigation', { name: 'Navigation administration' });
+  await expect(navigation.getByRole('link')).toHaveText(['Médias', 'Carte']);
+
+  await page.goto('/admin/administrators', { waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(/\/admin\/forbidden$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Onglet non ouvert' })).toBeVisible();
+  expect(await seriousAccessibilityViolations(page)).toEqual([]);
+
+  await page.getByRole('link', { name: 'Revenir à mes onglets d\'administration' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Médiathèque' })).toBeVisible();
+});

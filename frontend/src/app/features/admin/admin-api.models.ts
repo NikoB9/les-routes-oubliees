@@ -1,3 +1,5 @@
+import { AdminSection } from '../../core/auth/admin-session';
+
 export interface AdminAuditLog {
   id: string;
   actorEmail: string | null;
@@ -45,7 +47,13 @@ export interface AdminSiteSettingsUpdate {
   accessibilityInformationMarkdown: string;
 }
 
-export interface AdminAllowedEmail {
+/** Général implique `sections` vide, limité en exige au moins une. */
+export interface AdminAccess {
+  general: boolean;
+  sections: readonly AdminSection[];
+}
+
+export interface AdminAllowedEmail extends AdminAccess {
   id: string;
   email: string;
   label: string | null;
@@ -54,12 +62,12 @@ export interface AdminAllowedEmail {
   updatedAt: string;
 }
 
-export interface AdminAllowedEmailCreate {
+export interface AdminAllowedEmailCreate extends AdminAccess {
   email: string;
   label: string | null;
 }
 
-export interface AdminAllowedEmailUpdate {
+export interface AdminAllowedEmailUpdate extends AdminAccess {
   label: string | null;
   active: boolean;
 }
