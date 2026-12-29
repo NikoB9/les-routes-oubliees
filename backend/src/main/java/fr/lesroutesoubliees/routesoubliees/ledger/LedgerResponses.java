@@ -1,0 +1,54 @@
+package fr.lesroutesoubliees.routesoubliees.ledger;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+record LedgerPerson(UUID participantId, String name) {
+}
+
+record LedgerBalance(UUID participantId, String name, long paidCents, long owedCents, long balanceCents) {
+}
+
+record LedgerTransfer(LedgerPerson from, LedgerPerson to, long amountCents) {
+}
+
+/** Synthese visible de toute personne connectee : ni libelle de depense, ni email. */
+record LedgerSummaryResponse(long totalCents, List<LedgerBalance> balances, List<LedgerTransfer> transfers) {
+}
+
+record LedgerParticipant(UUID id, String name, UUID adventurerId, boolean removable) {
+}
+
+record LedgerExpenseSplitResponse(UUID participantId, String name, Integer shares, long owedCents) {
+}
+
+record LedgerExpenseResponse(
+	UUID id,
+	String label,
+	long amountCents,
+	LedgerPerson paidBy,
+	LocalDate spentOn,
+	LedgerSplitMode splitMode,
+	List<LedgerExpenseSplitResponse> splits
+) {
+}
+
+record LedgerSettlementResponse(
+	UUID id,
+	LedgerPerson from,
+	LedgerPerson to,
+	long amountCents,
+	LocalDate settledOn
+) {
+}
+
+record AdminLedgerResponse(
+	long totalCents,
+	List<LedgerBalance> balances,
+	List<LedgerTransfer> transfers,
+	List<LedgerParticipant> participants,
+	List<LedgerExpenseResponse> expenses,
+	List<LedgerSettlementResponse> settlements
+) {
+}
