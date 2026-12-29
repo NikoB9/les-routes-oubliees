@@ -1,0 +1,54 @@
+<section class="ledger-page" aria-labelledby="ledger-title">
+  <header class="ledger-intro">
+    <h1 id="ledger-title">Comptes de la Compagnie</h1>
+    <p>Qui doit quoi à qui, d'après les dépenses et les remboursements inscrits.</p>
+  </header>
+
+  @let current = view();
+  @switch (current.state) {
+    @case ('loading') {
+      <app-loading-indicator label="Chargement des comptes." />
+    }
+    @case ('offline') {
+      <p class="state-message error" role="alert">
+        Vous êtes hors ligne. Les comptes ne sont pas conservés sur cet appareil : retrouvez le réseau
+        pour les consulter.
+      </p>
+      <button type="button" (click)="load()">Réessayer</button>
+    }
+    @case ('error') {
+      <p class="state-message error" role="alert">Impossible de charger les comptes pour le moment.</p>
+      <button type="button" (click)="load()">Réessayer</button>
+    }
+    @case ('ready') {
+      @if (current.summary.balances.length === 0) {
+        <p class="state-message">Aucune dépense n'est encore inscrite dans les comptes.</p>
+      } @else {
+        <section aria-labelledby="ledger-transfers-title">
+          <h2 id="ledger-transfers-title">Remboursements à faire</h2>
+          @if (current.summary.transfers.length > 0) {
+            <ul class="transfers">
+              @for (transfer of current.summary.transfers; track $index) {
+                <li>
+                  <strong>{{ transfer.from.name }}</strong> doit
+                  <strong class="amount">{{ transfer.amountCents | euro }}</strong> à
+                  <strong>{{ transfer.to.name }}</strong>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="state-message">Tout est réglé : personne ne doit rien à personne.</p>
+          }
+        </section>
+
+        <section aria-labelledby="ledger-balances-title">
+          <h2 id="ledger-balances-title">Soldes</h2>
+          <p class="total">
+            Total des dépenses : <strong>{{ current.summary.totalCents | euro }}</strong>
+          </p>
+          <app-ledger-balances [balances]="current.summary.balances" />
+        </section>
+      }
+    }
+  }
+</section>

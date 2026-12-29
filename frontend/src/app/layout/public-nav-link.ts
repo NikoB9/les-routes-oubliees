@@ -5,7 +5,7 @@ export interface PublicNavLink {
   readonly description: string;
   readonly path: string;
   readonly exact: boolean;
-  readonly icon: 'home' | 'map' | 'notebook' | 'radar';
+  readonly icon: 'home' | 'map' | 'notebook' | 'radar' | 'ledger';
 }
 
 export const exactRouteMatch: IsActiveMatchOptions = {
@@ -50,5 +50,12 @@ export const publicNavLinks: readonly PublicNavLink[] = [
     path: '/radar',
     exact: false,
     icon: 'radar',
+  },
+  {
+    label: 'Comptes',
+    description: 'Qui doit quoi à qui',
+    path: '/ledger',
+    exact: false,
+    icon: 'ledger',
   },
 ];

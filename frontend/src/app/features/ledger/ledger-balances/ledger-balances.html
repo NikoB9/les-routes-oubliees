@@ -1,0 +1,29 @@
+<table>
+  <caption>
+    Solde de chaque participant, remboursements déjà faits compris
+  </caption>
+  <thead>
+    <tr>
+      <th scope="col">Participant</th>
+      <th scope="col" class="amount">A payé</th>
+      <th scope="col" class="amount">Sa part</th>
+      <th scope="col" class="amount">Solde</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (balance of balances(); track balance.participantId) {
+      <tr>
+        <th scope="row">{{ balance.name }}</th>
+        <td class="amount">{{ balance.paidCents | euro }}</td>
+        <td class="amount">{{ balance.owedCents | euro }}</td>
+        <td
+          class="amount balance"
+          [class.credit]="balance.balanceCents > 0"
+          [class.debt]="balance.balanceCents < 0"
+        >
+          {{ describe(balance) }}
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>

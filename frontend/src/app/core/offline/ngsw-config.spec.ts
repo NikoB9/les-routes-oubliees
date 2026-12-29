@@ -103,4 +103,11 @@ describe('ngsw-config.json', () => {
 
     expect(cachedUrls.some((url) => url.includes('/api/admin'))).toBe(false);
   });
+
+  /** Les comptes nomment qui doit de l'argent à qui : aucune copie ne reste sur l'appareil. */
+  it('keeps the ledger out of every data group', () => {
+    const cachedUrls = config.dataGroups.flatMap((group) => group.urls);
+
+    expect(cachedUrls.some((url) => url.includes('ledger') || url === '/api/**')).toBe(false);
+  });
 });

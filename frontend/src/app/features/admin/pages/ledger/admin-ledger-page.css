@@ -1,0 +1,67 @@
+.admin-page {
+  gap: 2rem;
+  max-width: 64rem;
+  margin-top: 1rem;
+}
+
+.area {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.entries {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries li {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #d1ad68;
+  background: #fff8e8;
+  overflow-wrap: anywhere;
+}
+
+.entries .transfer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.transfer span {
+  flex: 1 1 14rem;
+}
+
+.entry-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+}
+
+.amount {
+  white-space: nowrap;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.start {
+  justify-self: start;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

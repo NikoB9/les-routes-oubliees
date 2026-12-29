@@ -1,0 +1,57 @@
+import { LedgerPerson, LedgerSummary } from '../ledger/ledger-api.models';
+
+export type LedgerSplitMode = 'EQUAL' | 'SHARES' | 'AMOUNTS';
+
+export interface AdminLedgerParticipant {
+  id: string;
+  name: string;
+  /** `null` : participant externe, ajouté à la main et sans fiche d'aventurier. */
+  adventurerId: string | null;
+  removable: boolean;
+}
+
+export interface AdminLedgerSplit extends LedgerPerson {
+  shares: number | null;
+  owedCents: number;
+}
+
+export interface AdminLedgerExpense {
+  id: string;
+  label: string;
+  amountCents: number;
+  paidBy: LedgerPerson;
+  spentOn: string;
+  splitMode: LedgerSplitMode;
+  splits: AdminLedgerSplit[];
+}
+
+export interface AdminLedgerSettlement {
+  id: string;
+  from: LedgerPerson;
+  to: LedgerPerson;
+  amountCents: number;
+  settledOn: string;
+}
+
+export interface AdminLedger extends LedgerSummary {
+  participants: AdminLedgerParticipant[];
+  expenses: AdminLedgerExpense[];
+  settlements: AdminLedgerSettlement[];
+}
+
+export interface AdminLedgerExpenseUpsert {
+  label: string;
+  amountCents: number;
+  paidBy: string;
+  spentOn: string;
+  splitMode: LedgerSplitMode;
+  /** `shares` en parts seulement, `amountCents` en montants seulement, `null` sinon. */
+  splits: { participantId: string; shares: number | null; amountCents: number | null }[];
+}
+
+export interface AdminLedgerSettlementCreate {
+  from: string;
+  to: string;
+  amountCents: number;
+  settledOn: string;
+}

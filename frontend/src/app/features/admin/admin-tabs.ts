@@ -108,6 +108,14 @@ export const adminTabs: readonly AdminTab[] = [
     loadComponent: () => import('./pages/map/admin-map-page').then((module) => module.AdminMapPage),
   },
   {
+    path: 'ledger',
+    label: 'Compta',
+    title: 'Compta admin - Les Routes Oubliées',
+    section: 'LEDGER',
+    loadComponent: () =>
+      import('./pages/ledger/admin-ledger-page').then((module) => module.AdminLedgerPage),
+  },
+  {
     path: 'settings',
     label: 'Paramètres',
     title: 'Paramètres admin - Les Routes Oubliées',

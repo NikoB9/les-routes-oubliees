@@ -127,6 +127,28 @@ a.active .link-icon.map::after {
   transform-origin: 50% 92%;
 }
 
+.link-icon.ledger::before,
+.link-icon.ledger::after {
+  bottom: 0.1rem;
+  width: 0.6rem;
+  border-radius: 0.1rem;
+  background: repeating-linear-gradient(
+    to top,
+    currentColor 0 0.2rem,
+    transparent 0.2rem 0.29rem
+  );
+}
+
+.link-icon.ledger::before {
+  left: 0.05rem;
+  height: 0.78rem;
+}
+
+.link-icon.ledger::after {
+  right: 0.05rem;
+  height: 1.07rem;
+}
+
 .link-label {
   font-weight: 800;
 }

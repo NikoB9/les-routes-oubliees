@@ -4,7 +4,7 @@
   inset-block-end: 0;
   z-index: 20;
   display: none;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding-bottom: env(safe-area-inset-bottom);
   background: #221a14;
   border-top: 1px solid #776142;
@@ -16,7 +16,7 @@ a {
   display: grid;
   gap: 0.2rem;
   place-items: center;
-  padding: 0.5rem;
+  padding: 0.5rem 0.125rem;
   color: #f8f0df;
   text-align: center;
   text-decoration: none;
@@ -110,6 +110,28 @@ a.active .link-icon.map::after {
   border-radius: 999px;
   transform: translate(-50%, -92%) rotate(42deg);
   transform-origin: 50% 92%;
+}
+
+.link-icon.ledger::before,
+.link-icon.ledger::after {
+  bottom: 0.1rem;
+  width: 0.6rem;
+  border-radius: 0.1rem;
+  background: repeating-linear-gradient(
+    to top,
+    currentColor 0 0.2rem,
+    transparent 0.2rem 0.29rem
+  );
+}
+
+.link-icon.ledger::before {
+  left: 0.05rem;
+  height: 0.78rem;
+}
+
+.link-icon.ledger::after {
+  right: 0.05rem;
+  height: 1.07rem;
 }
 
 .link-label {

@@ -74,6 +74,39 @@ const administrators = [
   },
 ];
 
+const aurelune = { participantId: 'p-1', name: 'Aurelune' };
+const baldric = { participantId: 'p-2', name: 'Baldric' };
+const ledger = {
+  totalCents: 3000,
+  balances: [
+    { ...aurelune, paidCents: 3000, owedCents: 1000, balanceCents: 2000 },
+    { ...baldric, paidCents: 0, owedCents: 2000, balanceCents: -2000 },
+  ],
+  transfers: [{ from: baldric, to: aurelune, amountCents: 2000 }],
+  participants: [
+    { id: 'p-1', name: 'Aurelune', adventurerId: 'adventurer-1', removable: false },
+    { id: 'p-2', name: 'Baldric', adventurerId: 'adventurer-2', removable: false },
+    { id: 'p-3', name: 'Odile', adventurerId: null, removable: true },
+  ],
+  expenses: [
+    {
+      id: 'expense-1',
+      label: 'Auberge',
+      amountCents: 3000,
+      paidBy: aurelune,
+      spentOn: '2026-12-20',
+      splitMode: 'SHARES',
+      splits: [
+        { ...aurelune, shares: 1, owedCents: 1000 },
+        { ...baldric, shares: 2, owedCents: 2000 },
+      ],
+    },
+  ],
+  settlements: [
+    { id: 'settlement-1', from: baldric, to: aurelune, amountCents: 500, settledOn: '2026-12-22' },
+  ],
+};
+
 async function fulfillJson(route: Route, body: unknown) {
   await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 }
@@ -110,6 +143,7 @@ test.beforeEach(async ({ page }) => {
       '/api/admin/radar/settings': { treasureVisible: false, treasure: null },
       '/api/admin/radar/points': [],
       '/api/admin/portal-identities': [],
+      '/api/admin/ledger': ledger,
     };
 
     if (!(pathname in responses)) {
@@ -235,6 +269,7 @@ const remainingAdminPages = [
   ['/admin/settings', 'Paramètres du site'],
   ['/admin/radar', 'Radar'],
   ['/admin/portal', 'Identités du portail'],
+  ['/admin/ledger', 'Compta de la Compagnie'],
 ] as const;
 
 for (const [path, heading] of remainingAdminPages) {
@@ -300,4 +335,45 @@ test('@a11y a limited administrator only reaches the tabs opened to them', async
 
   await page.getByRole('link', { name: 'Revenir à mes onglets d\'administration' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Médiathèque' })).toBeVisible();
+});
+
+test('@a11y ledger settles a proposed transfer once and reports invalid expenses', async ({ page }) => {
+  const settlements: unknown[] = [];
+  await page.route('**/api/admin/ledger/settlements', async (route) => {
+    settlements.push(route.request().postDataJSON());
+    await fulfillJson(route, { ...ledger, transfers: [] });
+  });
+  await page.goto('/admin/ledger', { waitUntil: 'domcontentloaded' });
+
+  const form = page.getByRole('form', { name: 'Ajouter une dépense' });
+  await form.getByLabel('Montant en euros').fill('30,00');
+  await form.getByRole('radio', { name: 'Montants exacts' }).check();
+  await form.getByLabel('Montant dû par Aurelune, en euros').fill('12,50');
+  await expect(form.getByText(/Reste à répartir : 17,50/)).toBeVisible();
+  await form.getByRole('button', { name: 'Ajouter la dépense' }).click();
+  await expect(page.getByRole('alert')).toBeFocused();
+  await expect(form.getByLabel('Libellé')).toHaveAttribute('aria-invalid', 'true');
+  expect(await seriousAccessibilityViolations(page)).toEqual([]);
+
+  await page.setViewportSize({ width: 320, height: 720 });
+  await form.getByRole('checkbox', { name: 'Baldric' }).uncheck();
+  // Un nom décoché garde la largeur de sa ligne au lieu de s'écrire lettre par lettre.
+  expect((await form.locator('.people .choice', { hasText: 'Baldric' }).boundingBox())?.height).toBeLessThan(60);
+
+  const settle = page.getByRole('button', {
+    name: /Marquer comme remboursé : Baldric doit 20,00\s€ à Aurelune/,
+  });
+  await settle.click();
+  const dialog = page.getByRole('dialog', { name: 'Marquer comme remboursé ?' });
+  await expect(dialog.getByRole('button', { name: 'Annuler' })).toBeFocused();
+  expect(await seriousAccessibilityViolations(page)).toEqual([]);
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(settle).toBeFocused();
+  expect(settlements).toHaveLength(0);
+
+  await settle.click();
+  await dialog.getByRole('button', { name: 'Inscrire le remboursement' }).click();
+  await expect(page.getByText('Remboursement de Baldric à Aurelune inscrit.')).toBeFocused();
+  await expect(settle).toHaveCount(0);
+  expect(settlements).toHaveLength(1);
 });

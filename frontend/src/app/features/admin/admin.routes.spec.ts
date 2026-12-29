@@ -30,6 +30,7 @@ describe('adminRoutes', () => {
       'group',
       'adventurers',
       'map',
+      'ledger',
       'settings',
       '**',
     ]);

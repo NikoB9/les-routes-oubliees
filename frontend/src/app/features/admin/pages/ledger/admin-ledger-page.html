@@ -1,0 +1,157 @@
+<section class="admin-page" aria-labelledby="admin-ledger-title">
+  <h1 id="admin-ledger-title">Compta de la Compagnie</h1>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <app-loading-indicator label="Chargement des comptes." />
+    }
+    @case ('error') {
+      <app-ledger-feedback [feedback]="feedbackFor('page')" />
+      <button type="button" class="start" (click)="load()">Réessayer</button>
+    }
+    @case ('ready') {
+      <app-ledger-feedback [feedback]="feedbackFor('page')" />
+      @if (stale()) {
+        <button type="button" class="start" (click)="reread()">Relire les comptes</button>
+      }
+      @if (ledger(); as current) {
+        <section class="area" aria-labelledby="admin-ledger-transfers-title">
+          <h2 id="admin-ledger-transfers-title">Remboursements à faire</h2>
+          <app-ledger-feedback [feedback]="feedbackFor('transfers')" />
+          @if (current.transfers.length > 0) {
+            <ul class="entries">
+              @for (transfer of current.transfers; track $index) {
+                <li class="transfer">
+                  <span>{{ describeTransfer(transfer) }}</span>
+                  <button
+                    type="button"
+                    [disabled]="locked()"
+                    [attr.aria-label]="'Marquer comme remboursé : ' + describeTransfer(transfer)"
+                    (click)="askTransferSettlement(transfer, $event)"
+                  >
+                    Marquer comme remboursé
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">
+              {{ current.balances.length > 0 ? 'Tout est réglé.' : 'Aucune dépense inscrite.' }}
+            </p>
+          }
+        </section>
+
+        @if (current.balances.length > 0) {
+          <section class="area" aria-labelledby="admin-ledger-balances-title">
+            <h2 id="admin-ledger-balances-title">Soldes</h2>
+            <p>Total des dépenses : <strong>{{ current.totalCents | euro }}</strong></p>
+            <app-ledger-balances [balances]="current.balances" />
+          </section>
+        }
+
+        <section class="area" aria-labelledby="admin-ledger-expenses-title">
+          <h2 id="admin-ledger-expenses-title">Dépenses</h2>
+          <app-ledger-feedback [feedback]="feedbackFor('expenses')" />
+          <app-ledger-expense-form
+            [participants]="current.participants"
+            [locked]="locked()"
+            (submitted)="saveExpense($event)"
+            (rejected)="reject('expenses', $event)"
+          />
+          @if (current.expenses.length > 0) {
+            <ul class="entries" aria-label="Dépenses inscrites">
+              @for (expense of current.expenses; track expense.id) {
+                <li>
+                  <p class="entry-title">
+                    <strong>{{ expense.label }}</strong>
+                    <strong class="amount">{{ expense.amountCents | euro }}</strong>
+                  </p>
+                  <p>Payé par {{ expense.paidBy.name }} le {{ formatDay(expense.spentOn) }}.</p>
+                  <p>Réparti entre : {{ describeSplits(expense) }}.</p>
+                  <div class="button-row">
+                    <button type="button" [disabled]="locked()" (click)="editExpense(expense)">
+                      Modifier la dépense {{ expense.label }}
+                    </button>
+                    <button
+                      type="button"
+                      class="danger"
+                      [disabled]="locked()"
+                      (click)="askExpenseDeletion(expense, $event)"
+                    >
+                      Supprimer la dépense {{ expense.label }}
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">Aucune dépense inscrite.</p>
+          }
+        </section>
+
+        <section class="area" aria-labelledby="admin-ledger-settlements-title">
+          <h2 id="admin-ledger-settlements-title">Remboursements faits</h2>
+          <app-ledger-feedback [feedback]="feedbackFor('settlements')" />
+          <app-ledger-settlement-form
+            [participants]="current.participants"
+            [locked]="locked()"
+            (submitted)="saveSettlement($event)"
+            (rejected)="reject('settlements', $event)"
+          />
+          @if (current.settlements.length > 0) {
+            <ul class="entries" aria-label="Remboursements inscrits">
+              @for (settlement of current.settlements; track settlement.id) {
+                <li class="transfer">
+                  <span>
+                    {{ settlement.from.name }} a versé {{ settlement.amountCents | euro }} à
+                    {{ settlement.to.name }} le {{ formatDay(settlement.settledOn) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="danger"
+                    [disabled]="locked()"
+                    [attr.aria-label]="
+                      'Supprimer le remboursement de ' +
+                      (settlement.amountCents | euro) +
+                      ' versé par ' +
+                      settlement.from.name +
+                      ' à ' +
+                      settlement.to.name
+                    "
+                    (click)="askSettlementDeletion(settlement, $event)"
+                  >
+                    Supprimer
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">Aucun remboursement inscrit.</p>
+          }
+        </section>
+
+        <section class="area" aria-labelledby="admin-ledger-participants-title">
+          <h2 id="admin-ledger-participants-title">Participants</h2>
+          <app-ledger-feedback [feedback]="feedbackFor('participants')" />
+          <app-ledger-participants
+            [participants]="current.participants"
+            [locked]="locked()"
+            (added)="addParticipant($event)"
+            (renamed)="renameParticipant($event)"
+            (removal)="askParticipantDeletion($event)"
+            (rejected)="reject('participants', $event)"
+          />
+        </section>
+      }
+    }
+  }
+</section>
+
+<app-admin-confirmation-dialog
+  dialogId="confirm-ledger-action"
+  [title]="confirmation()?.title ?? ''"
+  [message]="confirmation()?.message ?? ''"
+  [confirmLabel]="confirmation()?.confirmLabel ?? 'Confirmer'"
+  (confirmed)="confirm()"
+  (cancelled)="confirmation.set(null)"
+/>

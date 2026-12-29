@@ -1,0 +1,74 @@
+<p>
+  Aventuriers, inscrits d’office :
+  {{ adventurers().length > 0 ? adventurers().join(', ') : 'aucun pour le moment' }}.
+</p>
+
+@if (externals().length > 0) {
+  <ul class="externals" aria-label="Participants sans fiche d’aventurier">
+    @for (external of externals(); track external.participant.id) {
+      @let person = external.participant;
+      <li>
+        <label [for]="'ledger-participant-' + person.id">Nom de {{ person.name }}</label>
+        <input
+          [id]="'ledger-participant-' + person.id"
+          type="text"
+          autocomplete="off"
+          [attr.maxlength]="maxNameLength"
+          [formControl]="external.name"
+        />
+        <div class="button-row">
+          <button type="button" [disabled]="locked()" (click)="rename(person.id, external.name)">
+            Renommer {{ person.name }}
+          </button>
+          @if (person.removable) {
+            <button
+              type="button"
+              class="danger"
+              [disabled]="locked()"
+              (click)="removal.emit({ participant: person, trigger: $event.currentTarget })"
+            >
+              Supprimer {{ person.name }}
+            </button>
+          }
+        </div>
+        @if (!person.removable) {
+          <p class="field-hint">Figure dans les comptes : suppression impossible.</p>
+        }
+      </li>
+    }
+  </ul>
+}
+
+<form (submit)="add($event)" novalidate aria-labelledby="ledger-participant-form-title">
+  <h3 id="ledger-participant-form-title">Ajouter un participant</h3>
+  <p id="ledger-participant-hint" class="field-hint">
+    Pour une personne qui avance ou doit de l’argent sans être un aventurier. Ce nom sera visible de
+    toute la Compagnie.
+  </p>
+  <div class="field">
+    <label for="ledger-participant-name">Nom (obligatoire)</label>
+    <input
+      id="ledger-participant-name"
+      type="text"
+      autocomplete="off"
+      required
+      [attr.maxlength]="maxNameLength"
+      [formControl]="newName"
+      [attr.aria-invalid]="newNameRejected() ? 'true' : null"
+      [attr.aria-describedby]="
+        newNameRejected()
+          ? 'ledger-participant-name-error ledger-participant-hint'
+          : 'ledger-participant-hint'
+      "
+      (input)="newNameRejected.set(false)"
+    />
+    @if (newNameRejected()) {
+      <p id="ledger-participant-name-error" class="field-error">
+        Saisissez un nom de {{ maxNameLength }} caractères maximum.
+      </p>
+    }
+  </div>
+  <div class="button-row">
+    <button type="submit" [disabled]="locked()">Ajouter le participant</button>
+  </div>
+</form>

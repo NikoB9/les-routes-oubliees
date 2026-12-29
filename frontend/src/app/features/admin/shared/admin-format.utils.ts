@@ -14,6 +14,20 @@ export function formatFileSize(sizeBytes: number): string {
   return `${value.toFixed(digits)} ${BYTE_UNITS[unitIndex]}`;
 }
 
+const FRENCH_DAY = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
+
+/** Un jour civil `YYYY-MM-DD` n'a pas de fuseau : le lire en local le décalerait. */
+export function formatIsoDay(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) ? day : FRENCH_DAY.format(date);
+}
+
+export function todayIsoDay(now = new Date()): string {
+  const month = (now.getMonth() + 1).toString().padStart(2, '0');
+  const day = now.getDate().toString().padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 export function toLocalDateTimeInput(value: string | null, timezone: string): string | null {
   if (!value) {
     return null;

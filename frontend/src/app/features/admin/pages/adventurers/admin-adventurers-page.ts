@@ -6,6 +6,7 @@ import { LoadingIndicatorComponent } from '../../../../shared/components/loading
 import { AdminAdventurer, AdminAdventurerUpsert } from '../../admin-api.models';
 import { AdminApiService } from '../../admin-api.service';
 import { AdminConfirmationDialogComponent } from '../../shared/admin-confirmation-dialog/admin-confirmation-dialog';
+import { problemDetail } from '../../shared/problem-detail';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -140,7 +141,8 @@ export class AdminAdventurersPage {
         if (this.selected()?.id === adventurer.id) this.select(null);
         this.saved.set(true);
       },
-      error: () => this.showError("Impossible de supprimer l’aventurier."),
+      error: (error: unknown) =>
+        this.showError(problemDetail(error, 'Impossible de supprimer l’aventurier.')),
     });
   }
 

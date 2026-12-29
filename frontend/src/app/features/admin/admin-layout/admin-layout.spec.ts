@@ -31,7 +31,7 @@ describe('AdminLayout', () => {
     const navigation = render().querySelector('nav') as HTMLElement;
 
     expect(navigation.textContent).toContain('Tableau de bord');
-    expect(navigation.querySelectorAll('a').length).toBe(12);
+    expect(navigation.querySelectorAll('a').length).toBe(13);
   });
 
   it('ne montre à un administrateur limité que ses onglets', () => {

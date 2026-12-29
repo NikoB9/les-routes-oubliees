@@ -129,10 +129,10 @@ describe('App', () => {
       link.textContent?.trim(),
     );
 
-    expect(desktopLinks).toEqual(['Accueil', 'Carte', 'Carnet', 'Radar']);
-    expect(mobileLinks).toEqual(['Accueil', 'Carte', 'Carnet', 'Radar']);
-    expect(compiled.querySelectorAll('.desktop-nav a').length).toBe(4);
-    expect(compiled.querySelectorAll('.mobile-nav a').length).toBe(4);
+    expect(desktopLinks).toEqual(['Accueil', 'Carte', 'Carnet', 'Radar', 'Comptes']);
+    expect(mobileLinks).toEqual(['Accueil', 'Carte', 'Carnet', 'Radar', 'Comptes']);
+    expect(compiled.querySelectorAll('.desktop-nav a').length).toBe(5);
+    expect(compiled.querySelectorAll('.mobile-nav a').length).toBe(5);
   });
 
   it('should expose the current adventurer profile in the header', async () => {
