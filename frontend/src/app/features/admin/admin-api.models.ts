@@ -70,6 +70,8 @@ export interface AdminAllowedEmailCreate extends AdminAccess {
 export interface AdminAllowedEmailUpdate extends AdminAccess {
   label: string | null;
   active: boolean;
+  /** `updatedAt` lu : la modification est refusée si la fiche a changé depuis. */
+  expectedUpdatedAt: string;
 }
 
 export type EditorialStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';

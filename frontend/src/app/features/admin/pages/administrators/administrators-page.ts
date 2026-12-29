@@ -188,8 +188,12 @@ export class AdminAdministratorsPage {
     });
   }
 
-  private updateAllowedEmail(allowedEmail: AdminAllowedEmail, payload: AdminAllowedEmailUpdate) {
+  private updateAllowedEmail(
+    allowedEmail: AdminAllowedEmail,
+    changes: Omit<AdminAllowedEmailUpdate, 'expectedUpdatedAt'>,
+  ) {
     this.saved.set(false);
+    const payload = { ...changes, expectedUpdatedAt: allowedEmail.updatedAt };
     this.adminApi.updateAllowedEmail(allowedEmail.id, payload).subscribe({
       next: (updated) => {
         this.allowedEmails.update((items) =>

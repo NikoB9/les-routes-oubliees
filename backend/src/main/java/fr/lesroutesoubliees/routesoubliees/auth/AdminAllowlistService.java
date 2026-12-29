@@ -98,6 +98,10 @@ public class AdminAllowlistService {
 		var access = requestedAccess(request.general(), request.sections());
 		repository.lockAll();
 		var allowedEmail = findAllowedEmail(id);
+		if (!allowedEmail.updatedAt().isEqual(request.expectedUpdatedAt())) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"Cet administrateur a été modifié entre-temps. Rechargez la page avant de reprendre.");
+		}
 		if (!(request.active() && access.general()) && isLastActiveGeneral(allowedEmail)) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT,
 				"Le dernier administrateur général actif ne peut être ni désactivé ni limité.");

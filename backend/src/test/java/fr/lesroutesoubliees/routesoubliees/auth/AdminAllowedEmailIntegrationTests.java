@@ -2,6 +2,7 @@ package fr.lesroutesoubliees.routesoubliees.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.empty;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -112,9 +113,10 @@ class AdminAllowedEmailIntegrationTests {
 					  "label": "Responsable secondaire",
 					  "active": false,
 					  "general": false,
-					  "sections": ["MAP", "HOME"]
+					  "sections": ["MAP", "HOME"],
+					  "expectedUpdatedAt": "%s"
 					}
-					"""))
+					""".formatted(versionOf(email))))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.label").value("Responsable secondaire"))
 			.andExpect(jsonPath("$.active").value(false))
@@ -145,10 +147,12 @@ class AdminAllowedEmailIntegrationTests {
 					  "label": "Bootstrap admin",
 					  "active": false,
 					  "general": true,
-					  "sections": []
+					  "sections": [],
+					  "expectedUpdatedAt": "%s"
 					}
-					"""))
-			.andExpect(status().isConflict());
+					""".formatted(versionOf("admin@example.invalid"))))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.detail", containsString("dernier administrateur général")));
 
 		mvc.perform(put("/api/admin/allowed-emails/" + id)
 				.with(user("admin@example.invalid").roles("ADMIN"))
@@ -159,10 +163,12 @@ class AdminAllowedEmailIntegrationTests {
 					  "label": "Bootstrap admin",
 					  "active": true,
 					  "general": false,
-					  "sections": ["HOME"]
+					  "sections": ["HOME"],
+					  "expectedUpdatedAt": "%s"
 					}
-					"""))
-			.andExpect(status().isConflict());
+					""".formatted(versionOf("admin@example.invalid"))))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.detail", containsString("dernier administrateur général")));
 
 		mvc.perform(delete("/api/admin/allowed-emails/" + id)
 				.with(user("admin@example.invalid").roles("ADMIN"))
@@ -183,8 +189,8 @@ class AdminAllowedEmailIntegrationTests {
 				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
-					{"label": "Second", "active": true, "general": false, "sections": ["RADAR"]}
-					"""))
+					{"label": "Second", "active": true, "general": false, "sections": ["RADAR"], "expectedUpdatedAt": "%s"}
+					""".formatted(other.updatedAt())))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.general").value(false))
 			.andExpect(jsonPath("$.sections", contains("RADAR")));
@@ -193,6 +199,27 @@ class AdminAllowedEmailIntegrationTests {
 				.with(user("admin@example.invalid").roles("ADMIN"))
 				.with(csrf()))
 			.andExpect(status().isNoContent());
+	}
+
+	/** Sans ce refus, un ecran perime rendrait un onglet qui vient d'etre retire. */
+	@Test
+	void refusesAnUpdateBasedOnAnOutdatedVersion() throws Exception {
+		var target = allowedEmails.save(new AdminAllowedEmail("lot9-stale@example.invalid", "Cible",
+			new AdminAccess(false, Set.of(AdminSection.HOME))));
+
+		mvc.perform(put("/api/admin/allowed-emails/" + target.id())
+				.with(user("admin@example.invalid").roles("ADMIN"))
+				.with(csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"label": "Cible", "active": true, "general": false, "sections": ["HOME", "MAP"], "expectedUpdatedAt": "%s"}
+					""".formatted(target.updatedAt().minusSeconds(1))))
+			.andExpect(status().isConflict());
+		assertThat(target.access().sections()).containsExactly(AdminSection.HOME);
+	}
+
+	private String versionOf(String email) {
+		return allowedEmails.findByEmail(email.toLowerCase()).orElseThrow().updatedAt().toString();
 	}
 
 	/** Un client reste sur l'ancien contrat ne doit jamais retrograder ni promouvoir en silence. */
@@ -216,7 +243,8 @@ class AdminAllowedEmailIntegrationTests {
 				.with(user("admin@example.invalid").roles("ADMIN"))
 				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
-				.content("{\"label\": \"Cible\", \"active\": true%s}".formatted(access)))
+				.content("{\"label\": \"Cible\", \"active\": true, \"expectedUpdatedAt\": \"%s\"%s}"
+					.formatted(target.updatedAt(), access)))
 			.andExpect(status().isBadRequest());
 		mvc.perform(post("/api/admin/allowed-emails")
 				.with(user("admin@example.invalid").roles("ADMIN"))

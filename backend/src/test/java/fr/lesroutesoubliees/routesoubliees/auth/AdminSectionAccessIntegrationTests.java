@@ -292,8 +292,8 @@ class AdminSectionAccessIntegrationTests {
 		mvc.perform(put("/api/admin/allowed-emails/" + target.id()).with(admin(GENERAL)).with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
-					{"label": "Limité", "active": %s, "general": false, "sections": ["%s"]}
-					""".formatted(active, section)))
+					{"label": "Limité", "active": %s, "general": false, "sections": ["%s"], "expectedUpdatedAt": "%s"}
+					""".formatted(active, section, allowedEmails.findByEmail(target.email()).orElseThrow().updatedAt())))
 			.andExpect(status().isOk());
 	}
 

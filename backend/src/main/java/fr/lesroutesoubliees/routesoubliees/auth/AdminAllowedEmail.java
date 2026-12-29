@@ -2,6 +2,7 @@ package fr.lesroutesoubliees.routesoubliees.auth;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
@@ -95,7 +96,7 @@ class AdminAllowedEmail {
 		this.label = label;
 		this.active = active;
 		grant(access);
-		updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
+		updatedAt = now();
 	}
 
 	private void grant(AdminAccess access) {
@@ -106,8 +107,13 @@ class AdminAllowedEmail {
 
 	@PrePersist
 	void prePersist() {
-		var now = OffsetDateTime.now(ZoneOffset.UTC);
+		var now = now();
 		createdAt = now;
 		updatedAt = now;
+	}
+
+	/** PostgreSQL s'arrete a la microseconde : la date rendue doit etre celle qui sera relue. */
+	private static OffsetDateTime now() {
+		return OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
 	}
 }

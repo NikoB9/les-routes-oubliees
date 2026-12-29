@@ -179,7 +179,14 @@ describe('AdminAdministratorsPage', () => {
     button('Enregistrer les modifications de limite@example.test').click();
 
     expect(payloads).toEqual([
-      { id: 'admin-2', label: null, active: true, general: true, sections: [] },
+      {
+        id: 'admin-2',
+        label: null,
+        active: true,
+        general: true,
+        sections: [],
+        expectedUpdatedAt: LIMITED_ADMINISTRATOR.updatedAt,
+      },
     ]);
   });
 
@@ -189,7 +196,14 @@ describe('AdminAdministratorsPage', () => {
     button('Désactiver limite@example.test').click();
 
     expect(payloads).toEqual([
-      { id: 'admin-2', label: null, active: false, general: false, sections: ['MAP'] },
+      {
+        id: 'admin-2',
+        label: null,
+        active: false,
+        general: false,
+        sections: ['MAP'],
+        expectedUpdatedAt: LIMITED_ADMINISTRATOR.updatedAt,
+      },
     ]);
   });
 });
