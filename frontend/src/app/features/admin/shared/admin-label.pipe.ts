@@ -56,6 +56,9 @@ const ADMIN_LABELS: Readonly<Record<string, string>> = {
   LEDGER_EXPENSE_DELETED: 'Dépense supprimée',
   LEDGER_SETTLEMENT_CREATED: 'Remboursement ajouté',
   LEDGER_SETTLEMENT_DELETED: 'Remboursement supprimé',
+  LEDGER_REPAYMENT_DECLARED: 'Remboursement déclaré',
+  LEDGER_REPAYMENT_ACCEPTED: 'Remboursement déclaré validé',
+  LEDGER_REPAYMENT_REJECTED: 'Remboursement déclaré refusé',
   LEDGER_PARTICIPANT_CREATED: 'Participant aux comptes ajouté',
   LEDGER_PARTICIPANT_UPDATED: 'Participant aux comptes modifié',
   LEDGER_PARTICIPANT_DELETED: 'Participant aux comptes supprimé',
@@ -73,6 +76,7 @@ const ADMIN_LABELS: Readonly<Record<string, string>> = {
   RADAR_STATE: 'État du Radar',
   LEDGER_EXPENSE: 'Dépense',
   LEDGER_SETTLEMENT: 'Remboursement',
+  LEDGER_REPAYMENT: 'Déclaration de remboursement',
   LEDGER_PARTICIPANT: 'Participant aux comptes',
   SITE_SETTINGS: 'Paramètres du site',
 };

@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 const publicRoutes = ['/', '/map', '/notebook', '/ledger'];
 
 const ledgerSummary = {
+  viewerParticipantId: 'p-2',
   totalCents: 3750,
   balances: [
     { participantId: 'p-1', name: 'Aurelune', paidCents: 3750, owedCents: 2500, balanceCents: 1250 },
@@ -17,6 +18,7 @@ const ledgerSummary = {
       amountCents: 1250,
     },
   ],
+  pendingRepayments: [],
 };
 
 for (const route of publicRoutes) {
@@ -52,6 +54,7 @@ for (const route of publicRoutes) {
     await page.goto(route);
     if (route === '/ledger') {
       await expect(page.getByRole('table', { name: /Solde de chaque participant/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: "J'ai remboursé Aurelune" })).toBeVisible();
     }
 
     const results = await new AxeBuilder({ page })

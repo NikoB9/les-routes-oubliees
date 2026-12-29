@@ -16,6 +16,7 @@ const LEDGER: AdminLedger = {
     { ...SORNE, paidCents: 0, owedCents: 2000, balanceCents: -2000 },
   ],
   transfers: [{ from: SORNE, to: MAELIS, amountCents: 2000 }],
+  pendingRepayments: [],
   participants: [
     { id: 'p-1', name: 'Maelis', adventurerId: 'a-1', hidden: false, removable: false },
     { id: 'p-2', name: 'Sorne', adventurerId: 'a-2', hidden: false, removable: false },
@@ -108,6 +109,48 @@ describe('AdminLedgerPage', () => {
   }
 
   const SETTLE = 'Marquer comme remboursé : Sorne doit 20,00 € à Maelis';
+
+  const DECLARED: AdminLedger = {
+    ...LEDGER,
+    pendingRepayments: [
+      { id: 'r-1', from: SORNE, to: MAELIS, amountCents: 2000, declaredOn: '2026-12-30' },
+    ],
+  };
+
+  it('valide un remboursement signalé après confirmation', () => {
+    const page = open(DECLARED);
+    expect(() => page.button(SETTLE)).toThrow();
+    expect(page.text()).not.toContain('À vérifier');
+
+    page.click('Valider : Sorne a versé 20,00 € à Maelis');
+    expect(page.dialogText()).toContain('Sorne a versé 20,00 € à Maelis');
+    http.expectNone(`${URL}/repayments/r-1/acceptance`);
+    page.confirm();
+    http.expectOne({ url: `${URL}/repayments/r-1/acceptance`, method: 'POST' }).flush(SETTLED);
+    page.update();
+
+    expect(page.text()).toContain('Remboursement de Sorne à Maelis validé.');
+    expect(page.text()).toContain('Aucun remboursement signalé.');
+  });
+
+  it('refuse un remboursement signalé et rend la saisie possible', () => {
+    const page = open(DECLARED);
+    page.click('Refuser : Sorne a versé 20,00 € à Maelis');
+    page.confirm();
+    http.expectOne({ url: `${URL}/repayments/r-1`, method: 'DELETE' }).flush(LEDGER);
+    page.update();
+
+    expect(page.text()).toContain('Déclaration de Sorne refusée.');
+    expect(page.button(SETTLE).disabled).toBe(false);
+  });
+
+  it('prévient quand les comptes ont changé depuis la déclaration', () => {
+    const page = open({
+      ...DECLARED,
+      transfers: [{ from: SORNE, to: MAELIS, amountCents: 1500 }],
+    });
+    expect(page.text()).toContain('À vérifier');
+  });
 
   it("ne coche pas d'office un aventurier à la fiche masquée", () => {
     const page = open({

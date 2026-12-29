@@ -10,6 +10,7 @@ const SORNE = { participantId: 'p-2', name: 'Sorne' };
 const EDDA = { participantId: 'p-3', name: 'Edda' };
 
 const SUMMARY: LedgerSummary = {
+  viewerParticipantId: null,
   totalCents: 3750,
   balances: [
     { ...MAELIS, paidCents: 3750, owedCents: 2500, balanceCents: 1250 },
@@ -17,6 +18,7 @@ const SUMMARY: LedgerSummary = {
     { ...EDDA, paidCents: 0, owedCents: 0, balanceCents: 0 },
   ],
   transfers: [{ from: SORNE, to: MAELIS, amountCents: 1250 }],
+  pendingRepayments: [],
 };
 
 describe('LedgerPage', () => {
@@ -89,7 +91,7 @@ describe('LedgerPage', () => {
 
   it('distingue des comptes vides de comptes réglés', () => {
     const empty = render();
-    empty.respond({ totalCents: 0, balances: [], transfers: [] });
+    empty.respond({ ...SUMMARY, totalCents: 0, balances: [], transfers: [] });
     expect(empty.text()).toContain('Aucune dépense');
     expect(empty.root.querySelector('table')).toBeNull();
 
@@ -117,6 +119,70 @@ describe('LedgerPage', () => {
 
     expect(page.root.querySelector('[role="alert"]')?.textContent).toContain('Impossible de charger');
     expect(page.text()).not.toContain('secret');
+  });
+
+  const DECLARED: LedgerSummary = {
+    ...SUMMARY,
+    viewerParticipantId: 'p-2',
+    pendingRepayments: [
+      { id: 'r-1', from: SORNE, to: MAELIS, amountCents: 1250, declaredOn: '2026-12-30' },
+    ],
+  };
+
+  it('ne propose de signaler un remboursement qu’au débiteur', () => {
+    for (const viewerParticipantId of [null, 'p-1', 'p-3']) {
+      const page = render();
+      page.respond({ ...SUMMARY, viewerParticipantId });
+      expect(page.root.querySelector('button')).toBeNull();
+    }
+    const debtor = render();
+    debtor.respond({ ...SUMMARY, viewerParticipantId: 'p-2' });
+    expect(debtor.root.querySelector('button')?.textContent?.trim()).toBe("J'ai remboursé Maelis");
+  });
+
+  it('signale le remboursement une seule fois et garde la dette affichée', () => {
+    const page = render();
+    document.body.append(page.root);
+    page.respond({ ...SUMMARY, viewerParticipantId: 'p-2' });
+    const button = page.root.querySelector('button') as HTMLButtonElement;
+    button.click();
+    button.click();
+    const request = http.expectOne('/api/ledger/repayments');
+    expect(request.request.body).toEqual({ to: 'p-1', amountCents: 1250 });
+    request.flush(DECLARED);
+    page.update();
+
+    expect(page.text()).toContain('Sorne doit 12,50 € à Maelis');
+    expect(page.text()).toContain('signalé, en attente de validation');
+    expect(page.root.querySelector('button')).toBeNull();
+    const status = page.root.querySelector('[role="status"]');
+    expect(status?.textContent).toContain('quand un administrateur l’aura validé');
+    expect(document.activeElement).toBe(status);
+    page.root.remove();
+  });
+
+  it('relit les comptes quand le remboursement n’est plus à faire', () => {
+    const page = render();
+    page.respond({ ...SUMMARY, viewerParticipantId: 'p-2' });
+    page.root.querySelector('button')?.click();
+    http
+      .expectOne('/api/ledger/repayments')
+      .flush({ detail: 'x' }, { status: 409, statusText: 'Conflict' });
+    page.respond(DECLARED);
+
+    expect(page.text()).toContain('Voici les comptes à jour');
+    expect(page.text()).toContain('en attente de validation');
+  });
+
+  it('laisse réessayer après une coupure', () => {
+    const page = render();
+    page.respond({ ...SUMMARY, viewerParticipantId: 'p-2' });
+    page.root.querySelector('button')?.click();
+    http.expectOne('/api/ledger/repayments').error(new ProgressEvent('error'));
+    page.update();
+
+    expect(page.text()).toContain('Réessayez');
+    expect(page.root.querySelector('button')?.disabled).toBe(false);
   });
 
   it('n’ouvre jamais la base locale de l’appareil', () => {

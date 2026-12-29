@@ -10,7 +10,12 @@ import java.util.UUID;
  *
  * <p>L'ordre de {@code participants} fait foi : il departage les centimes et les transferts.
  */
-record LedgerBook(List<LedgerParticipant> participants, List<Expense> expenses, List<Settlement> settlements) {
+record LedgerBook(
+	List<LedgerParticipant> participants,
+	List<Expense> expenses,
+	List<Settlement> settlements,
+	List<Repayment> pendingRepayments
+) {
 
 	record Expense(
 		UUID id,
@@ -29,5 +34,9 @@ record LedgerBook(List<LedgerParticipant> participants, List<Expense> expenses, 
 	}
 
 	record Settlement(UUID id, UUID from, UUID to, long amountCents, LocalDate settledOn) {
+	}
+
+	/** Declaration en attente : elle n'entre jamais dans le calcul des soldes. */
+	record Repayment(UUID id, UUID from, UUID to, long amountCents, LocalDate declaredOn) {
 	}
 }

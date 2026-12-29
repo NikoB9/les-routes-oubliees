@@ -37,7 +37,7 @@ export interface AdminLedgerSettlement {
   settledOn: string;
 }
 
-export interface AdminLedger extends LedgerSummary {
+export interface AdminLedger extends Omit<LedgerSummary, 'viewerParticipantId'> {
   participants: AdminLedgerParticipant[];
   expenses: AdminLedgerExpense[];
   settlements: AdminLedgerSettlement[];

@@ -75,7 +75,7 @@ class LedgerCalculatorTests {
 			participants(ALINE, MALO, NOE, ZOE),
 			List.of(expense(ALINE, 9_000, new Split(ALINE, null, 3_000), new Split(MALO, null, 3_000), new Split(NOE, null, 3_000)),
 				expense(MALO, 1_500, new Split(NOE, null, 1_500))),
-			List.of(new Settlement(UUID.randomUUID(), NOE, ALINE, 2_000, DAY)));
+			List.of(new Settlement(UUID.randomUUID(), NOE, ALINE, 2_000, DAY)), List.of());
 
 		var balances = LedgerCalculator.balances(book);
 
@@ -103,7 +103,7 @@ class LedgerCalculatorTests {
 		var book = new LedgerBook(
 			participants(ALINE, MALO),
 			List.of(expense(ALINE, 1_000, new Split(MALO, null, 1_000))),
-			List.of(new Settlement(UUID.randomUUID(), MALO, ALINE, 1_000, DAY)));
+			List.of(new Settlement(UUID.randomUUID(), MALO, ALINE, 1_000, DAY)), List.of());
 
 		assertThat(LedgerCalculator.transfers(LedgerCalculator.balances(book))).isEmpty();
 		assertThat(LedgerCalculator.transfers(List.of())).isEmpty();
@@ -153,7 +153,7 @@ class LedgerCalculatorTests {
 			settlements.add(new Settlement(UUID.randomUUID(), people.get(from), people.get(to),
 				random.nextLong(1, LedgerLimits.MAX_AMOUNT_CENTS + 1), DAY));
 		}
-		return new LedgerBook(participants(people.toArray(UUID[]::new)), expenses, settlements);
+		return new LedgerBook(participants(people.toArray(UUID[]::new)), expenses, settlements, List.of());
 	}
 
 	private List<Integer> weights(Random random, int size) {

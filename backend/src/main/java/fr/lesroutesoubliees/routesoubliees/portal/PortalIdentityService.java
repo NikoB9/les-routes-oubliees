@@ -109,6 +109,12 @@ public class PortalIdentityService {
 		return findBySubject(principal.subject()).map(PortalIdentity::id);
 	}
 
+	/** Aventurier choisi par ce principal ; vide pour un invite ou avant tout choix. */
+	@Transactional(readOnly = true)
+	public Optional<UUID> findAdventurerId(CloudflareAccessPrincipal principal) {
+		return findBySubject(principal.subject()).map(PortalIdentity::adventurerId);
+	}
+
 	@Transactional(readOnly = true)
 	public PortalIdentityResponse publicIdentity(UUID identityId) {
 		var identity = findById(identityId)

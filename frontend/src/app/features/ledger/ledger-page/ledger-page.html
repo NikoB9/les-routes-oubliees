@@ -26,13 +26,34 @@
       } @else {
         <section aria-labelledby="ledger-transfers-title">
           <h2 id="ledger-transfers-title">Remboursements à faire</h2>
+          <p
+            #feedbackMessage
+            class="feedback"
+            tabindex="-1"
+            role="status"
+            [class.error]="feedback()?.kind === 'error'"
+            [class.empty]="!feedback()"
+          >
+            {{ feedback()?.message }}
+          </p>
           @if (current.summary.transfers.length > 0) {
             <ul class="transfers">
               @for (transfer of current.summary.transfers; track $index) {
                 <li>
-                  <strong>{{ transfer.from.name }}</strong> doit
-                  <strong class="amount">{{ transfer.amountCents | euro }}</strong> à
-                  <strong>{{ transfer.to.name }}</strong>
+                  <p>
+                    <strong>{{ transfer.from.name }}</strong> doit
+                    <strong class="amount">{{ transfer.amountCents | euro }}</strong> à
+                    <strong>{{ transfer.to.name }}</strong>
+                  </p>
+                  @if (pendingRepaymentFor(transfer, current.summary.pendingRepayments); as repayment) {
+                    <p class="pending">
+                      Remboursement de {{ repayment.amountCents | euro }} signalé, en attente de validation.
+                    </p>
+                  } @else if (transfer.from.participantId === current.summary.viewerParticipantId) {
+                    <button type="button" [disabled]="declaring()" (click)="declareRepayment(transfer)">
+                      J'ai remboursé {{ transfer.to.name }}
+                    </button>
+                  }
                 </li>
               }
             </ul>

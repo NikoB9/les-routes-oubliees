@@ -43,6 +43,17 @@ export class AdminLedgerApiService {
     return this.http.delete<AdminLedger>(`${LEDGER_URL}/settlements/${encodeURIComponent(id)}`);
   }
 
+  acceptRepayment(id: string) {
+    return this.http.post<AdminLedger>(
+      `${LEDGER_URL}/repayments/${encodeURIComponent(id)}/acceptance`,
+      null,
+    );
+  }
+
+  rejectRepayment(id: string) {
+    return this.http.delete<AdminLedger>(`${LEDGER_URL}/repayments/${encodeURIComponent(id)}`);
+  }
+
   createParticipant(name: string) {
     return this.http.post<AdminLedger>(`${LEDGER_URL}/participants`, { name });
   }

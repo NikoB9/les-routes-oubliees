@@ -6,7 +6,11 @@ import { Observable, switchMap, throwError } from 'rxjs';
 import { LoadingIndicatorComponent } from '../../../../shared/components/loading-indicator/loading-indicator';
 import { formatEuroCents } from '../../../../shared/utilities/euro';
 import { EuroPipe } from '../../../../shared/utilities/euro.pipe';
-import { LedgerTransfer } from '../../../ledger/ledger-api.models';
+import {
+  LedgerRepayment,
+  LedgerTransfer,
+  pendingRepaymentFor,
+} from '../../../ledger/ledger-api.models';
 import { LedgerBalancesComponent } from '../../../ledger/ledger-balances/ledger-balances';
 import {
   AdminLedger,
@@ -24,7 +28,7 @@ import { LedgerParticipantsComponent, ParticipantRemoval } from './ledger-partic
 import { LedgerSettlementFormComponent } from './ledger-settlement-form';
 
 type LoadState = 'loading' | 'ready' | 'error';
-type LedgerArea = 'page' | 'transfers' | 'expenses' | 'settlements' | 'participants';
+type LedgerArea = 'page' | 'repayments' | 'transfers' | 'expenses' | 'settlements' | 'participants';
 
 interface Write {
   area: LedgerArea;
@@ -88,6 +92,7 @@ export class AdminLedgerPage {
   protected readonly stale = signal(false);
   protected readonly locked = computed(() => this.busy() || this.stale());
   protected readonly formatDay = formatIsoDay;
+  protected readonly pendingRepaymentFor = pendingRepaymentFor;
 
   constructor() {
     this.load();
@@ -131,6 +136,45 @@ export class AdminLedgerPage {
         return `${name}${detail} ${formatEuroCents(owedCents)}`;
       })
       .join(', ');
+  }
+
+  protected describeRepayment({ from, to, amountCents }: LedgerRepayment): string {
+    return `${from.name} a versé ${formatEuroCents(amountCents)} à ${to.name}`;
+  }
+
+  /** Les dépenses ont pu changer depuis la déclaration : la valider créerait une dette inverse. */
+  protected isStillDue(repayment: LedgerRepayment, transfers: readonly LedgerTransfer[]): boolean {
+    return transfers.some(
+      (transfer) =>
+        transfer.amountCents === repayment.amountCents &&
+        pendingRepaymentFor(transfer, [repayment]) !== null,
+    );
+  }
+
+  protected askRepaymentAcceptance(repayment: LedgerRepayment, event: Event): void {
+    this.ask(event.currentTarget, {
+      title: 'Valider ce remboursement ?',
+      message: `${this.describeRepayment(repayment)}. Le remboursement sera inscrit au ${formatIsoDay(repayment.declaredOn)} et les soldes recalculés.`,
+      confirmLabel: 'Valider le remboursement',
+      write: {
+        area: 'repayments',
+        request: () => this.api.acceptRepayment(repayment.id),
+        success: `Remboursement de ${repayment.from.name} à ${repayment.to.name} validé.`,
+      },
+    });
+  }
+
+  protected askRepaymentRejection(repayment: LedgerRepayment, event: Event): void {
+    this.ask(event.currentTarget, {
+      title: 'Refuser cette déclaration ?',
+      message: `La déclaration de ${repayment.from.name} sera retirée et la dette restera due. Personne n’est prévenu automatiquement.`,
+      confirmLabel: 'Refuser la déclaration',
+      write: {
+        area: 'repayments',
+        request: () => this.api.rejectRepayment(repayment.id),
+        success: `Déclaration de ${repayment.from.name} refusée.`,
+      },
+    });
   }
 
   protected askTransferSettlement(transfer: LedgerTransfer, event: Event): void {

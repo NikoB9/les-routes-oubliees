@@ -1,14 +1,18 @@
 package fr.lesroutesoubliees.routesoubliees.ledger;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -22,11 +26,15 @@ import org.springframework.web.server.ResponseStatusException;
 
 import fr.lesroutesoubliees.routesoubliees.audit.AuditService;
 import fr.lesroutesoubliees.routesoubliees.ledger.LedgerBook.Expense;
+import fr.lesroutesoubliees.routesoubliees.ledger.LedgerBook.Repayment;
 import fr.lesroutesoubliees.routesoubliees.ledger.LedgerBook.Settlement;
 import fr.lesroutesoubliees.routesoubliees.ledger.LedgerBook.Split;
 
 @Service
 class LedgerService {
+
+	/** Un remboursement declare a 0 h 30 porte la date du jour en France, pas celle de la veille. */
+	private static final ZoneId LEDGER_ZONE = ZoneId.of("Europe/Paris");
 
 	private final JdbcTemplate jdbc;
 	private final LedgerParticipantService participants;
@@ -42,21 +50,22 @@ class LedgerService {
 
 	/** Lecture figee : les requetes successives doivent voir le meme etat pour que les soldes s'annulent. */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	LedgerSummaryResponse summary() {
+	LedgerSummaryResponse summary(Optional<UUID> viewerAdventurerId) {
 		var book = loadBook();
-		return summarize(book, peopleById(book));
+		return summarize(book, peopleById(book), viewerAdventurerId);
 	}
 
-	/** Voir {@link #summary()} pour l'isolation. */
+	/** Voir {@link #summary} pour l'isolation. */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	AdminLedgerResponse ledger() {
 		var book = loadBook();
 		var people = peopleById(book);
-		var summary = summarize(book, people);
+		var summary = summarize(book, people, Optional.empty());
 		return new AdminLedgerResponse(
 			summary.totalCents(),
 			summary.balances(),
 			summary.transfers(),
+			summary.pendingRepayments(),
 			book.participants(),
 			book.expenses().stream().map((expense) -> toResponse(expense, people)).toList(),
 			book.settlements().stream()
@@ -118,13 +127,21 @@ class LedgerService {
 			throw badRequest("Un remboursement relie deux participants différents.");
 		}
 		participants.requireInLedgerOrder(List.of(request.from(), request.to()));
+		if (repaymentIsPending(request.from(), request.to())) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"Une déclaration attend déjà votre décision entre ces deux personnes. Validez-la ou refusez-la d'abord.");
+		}
+		insertSettlement(request.from(), request.to(), request.amountCents(), request.settledOn(), actorEmail);
+	}
+
+	private void insertSettlement(UUID from, UUID to, long amountCents, LocalDate settledOn, String actorEmail) {
 		var id = UUID.randomUUID();
 		jdbc.update("""
 			insert into ledger_settlements(
 				id, from_participant, to_participant, amount_cents, settled_on, created_by, created_at
 			)
 			values (?, ?, ?, ?, ?, ?, ?)
-			""", id, request.from(), request.to(), request.amountCents(), request.settledOn(), actorEmail, now());
+			""", id, from, to, amountCents, settledOn, actorEmail, now());
 		audit.record(actorEmail, "LEDGER_SETTLEMENT_CREATED", "LEDGER_SETTLEMENT", id.toString(),
 			"Remboursement ajouté");
 	}
@@ -134,6 +151,97 @@ class LedgerService {
 		requireFound(jdbc.update("delete from ledger_settlements where id = ?", id), "Remboursement introuvable.");
 		audit.record(actorEmail, "LEDGER_SETTLEMENT_DELETED", "LEDGER_SETTLEMENT", id.toString(),
 			"Remboursement supprimé");
+	}
+
+	/**
+	 * Debiteur autorise a declarer ce versement : les comptes doivent le lui proposer tel quel.
+	 *
+	 * <p>Voir {@link #summary} pour l'isolation. Lecture separee de l'ecriture : a ce niveau, deux
+	 * declarations simultanees echoueraient en erreur de serialisation au lieu d'un 409.
+	 */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	UUID requireDebtor(Optional<UUID> adventurerId, LedgerRepaymentRequest request) {
+		var book = loadBook();
+		var from = viewerParticipantId(book, adventurerId)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+				"Seul un aventurier peut déclarer un remboursement."));
+		var due = LedgerCalculator.transfers(LedgerCalculator.balances(book)).stream()
+			.anyMatch((transfer) -> transfer.from().equals(from)
+				&& transfer.to().equals(request.to())
+				&& transfer.amountCents() == request.amountCents());
+		if (!due) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"Les comptes ont changé : ce remboursement n'est plus à faire tel quel.");
+		}
+		return from;
+	}
+
+	@Transactional
+	void declareRepayment(UUID from, LedgerRepaymentRequest request, String actorEmail) {
+		var id = UUID.randomUUID();
+		var declared = jdbc.update("""
+			insert into ledger_repayments(
+				id, from_participant, to_participant, amount_cents, declared_on, declared_by, created_at
+			)
+			values (?, ?, ?, ?, ?, ?, ?)
+			on conflict (from_participant, to_participant) do nothing
+			""", id, from, request.to(), request.amountCents(), LocalDate.now(clock.withZone(LEDGER_ZONE)),
+			actorEmail, now());
+		if (declared == 0) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Ce remboursement est déjà déclaré.");
+		}
+		audit.record(actorEmail, "LEDGER_REPAYMENT_DECLARED", "LEDGER_REPAYMENT", id.toString(),
+			"Remboursement déclaré, en attente de validation");
+	}
+
+	/** Le retrait de la declaration fait foi : deux validations simultanees n'inscrivent qu'un remboursement. */
+	@Transactional
+	void acceptRepayment(UUID id, String actorEmail) {
+		var repayment = jdbc.query("""
+			delete from ledger_repayments where id = ?
+			returning id, from_participant, to_participant, amount_cents, declared_on
+			""", this::mapRepayment, id).stream()
+			.findFirst()
+			.orElseThrow(this::repaymentAlreadyHandled);
+		insertSettlement(repayment.from(), repayment.to(), repayment.amountCents(), repayment.declaredOn(), actorEmail);
+		audit.record(actorEmail, "LEDGER_REPAYMENT_ACCEPTED", "LEDGER_REPAYMENT", id.toString(),
+			"Remboursement déclaré validé");
+	}
+
+	@Transactional
+	void rejectRepayment(UUID id, String actorEmail) {
+		if (jdbc.update("delete from ledger_repayments where id = ?", id) == 0) {
+			throw repaymentAlreadyHandled();
+		}
+		audit.record(actorEmail, "LEDGER_REPAYMENT_REJECTED", "LEDGER_REPAYMENT", id.toString(),
+			"Remboursement déclaré refusé");
+	}
+
+	private ResponseStatusException repaymentAlreadyHandled() {
+		return new ResponseStatusException(HttpStatus.NOT_FOUND,
+			"Cette déclaration a déjà été traitée. Rechargez la page pour voir les comptes à jour.");
+	}
+
+	private boolean repaymentIsPending(UUID from, UUID to) {
+		return jdbc.queryForObject("""
+			select exists (select 1 from ledger_repayments where from_participant = ? and to_participant = ?)
+			""", Boolean.class, from, to);
+	}
+
+	private Optional<UUID> viewerParticipantId(LedgerBook book, Optional<UUID> adventurerId) {
+		return adventurerId.flatMap((wanted) -> book.participants().stream()
+			.filter((participant) -> wanted.equals(participant.adventurerId()))
+			.map(LedgerParticipant::id)
+			.findFirst());
+	}
+
+	private Repayment mapRepayment(ResultSet rs, int rowNum) throws SQLException {
+		return new Repayment(
+			rs.getObject("id", UUID.class),
+			rs.getObject("from_participant", UUID.class),
+			rs.getObject("to_participant", UUID.class),
+			rs.getLong("amount_cents"),
+			rs.getObject("declared_on", LocalDate.class));
 	}
 
 	private List<Split> computeSplits(LedgerExpenseRequest request) {
@@ -229,7 +337,12 @@ class LedgerService {
 			rs.getObject("to_participant", UUID.class),
 			rs.getLong("amount_cents"),
 			rs.getObject("settled_on", LocalDate.class)));
-		return new LedgerBook(people, expenses, settlements);
+		var pendingRepayments = jdbc.query("""
+			select id, from_participant, to_participant, amount_cents, declared_on
+			from ledger_repayments
+			order by created_at, id
+			""", this::mapRepayment);
+		return new LedgerBook(people, expenses, settlements, pendingRepayments);
 	}
 
 	private Map<UUID, LedgerPerson> peopleById(LedgerBook book) {
@@ -238,9 +351,14 @@ class LedgerService {
 			.collect(Collectors.toMap(LedgerPerson::participantId, Function.identity()));
 	}
 
-	private LedgerSummaryResponse summarize(LedgerBook book, Map<UUID, LedgerPerson> people) {
+	private LedgerSummaryResponse summarize(
+		LedgerBook book,
+		Map<UUID, LedgerPerson> people,
+		Optional<UUID> viewerAdventurerId
+	) {
 		var balances = LedgerCalculator.balances(book);
 		return new LedgerSummaryResponse(
+			viewerParticipantId(book, viewerAdventurerId).orElse(null),
 			book.expenses().stream().mapToLong(Expense::amountCents).reduce(0, Math::addExact),
 			balances.stream()
 				.map((balance) -> new LedgerBalance(
@@ -253,6 +371,14 @@ class LedgerService {
 			LedgerCalculator.transfers(balances).stream()
 				.map((transfer) -> new LedgerTransfer(
 					people.get(transfer.from()), people.get(transfer.to()), transfer.amountCents()))
+				.toList(),
+			book.pendingRepayments().stream()
+				.map((repayment) -> new LedgerRepaymentResponse(
+					repayment.id(),
+					people.get(repayment.from()),
+					people.get(repayment.to()),
+					repayment.amountCents(),
+					repayment.declaredOn()))
 				.toList());
 	}
 

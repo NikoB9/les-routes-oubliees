@@ -26,7 +26,8 @@ public class LedgerParticipantService {
 	private static final String USED = """
 		(exists (select 1 from ledger_expenses e where e.paid_by = lp.id)
 		 or exists (select 1 from ledger_expense_splits s where s.participant_id = lp.id)
-		 or exists (select 1 from ledger_settlements t where lp.id in (t.from_participant, t.to_participant)))
+		 or exists (select 1 from ledger_settlements t where lp.id in (t.from_participant, t.to_participant))
+		 or exists (select 1 from ledger_repayments r where lp.id in (r.from_participant, r.to_participant)))
 		""";
 
 	private final JdbcTemplate jdbc;

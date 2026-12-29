@@ -67,6 +67,14 @@ record LedgerSettlementRequest(
 ) {
 }
 
+/** Le debiteur n'y figure pas : il est deduit de l'identite connectee. */
+record LedgerRepaymentRequest(
+	@NotNull UUID to,
+	@NotNull @Min(1) @Max(LedgerLimits.MAX_AMOUNT_CENTS)
+	@JsonDeserialize(using = WholeNumberDeserializer.class) Long amountCents
+) {
+}
+
 record LedgerParticipantRequest(@NotBlank @Size(max = 160) String name) {
 }
 

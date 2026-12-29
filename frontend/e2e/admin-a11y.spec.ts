@@ -76,6 +76,7 @@ const administrators = [
 
 const aurelune = { participantId: 'p-1', name: 'Aurelune' };
 const baldric = { participantId: 'p-2', name: 'Baldric' };
+const odile = { participantId: 'p-3', name: 'Odile' };
 const ledger = {
   totalCents: 3000,
   balances: [
@@ -83,6 +84,9 @@ const ledger = {
     { ...baldric, paidCents: 0, owedCents: 2000, balanceCents: -2000 },
   ],
   transfers: [{ from: baldric, to: aurelune, amountCents: 2000 }],
+  pendingRepayments: [
+    { id: 'repayment-1', from: odile, to: aurelune, amountCents: 700, declaredOn: '2026-12-29' },
+  ],
   participants: [
     { id: 'p-1', name: 'Aurelune', adventurerId: 'adventurer-1', hidden: false, removable: false },
     { id: 'p-2', name: 'Baldric', adventurerId: 'adventurer-2', hidden: true, removable: false },

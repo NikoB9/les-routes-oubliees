@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -34,11 +35,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,6 +51,7 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
 
 import fr.lesroutesoubliees.routesoubliees.TestcontainersConfiguration;
+import fr.lesroutesoubliees.routesoubliees.shared.security.CloudflareAccessPrincipal;
 
 /**
  * Volontairement sans {@code @Transactional} : l'isolation des lectures, les contraintes et les
@@ -94,6 +99,8 @@ class LedgerIntegrationTests {
 	void cleanUp() {
 		jdbc.update("delete from ledger_expenses");
 		jdbc.update("delete from ledger_settlements");
+		jdbc.update("delete from ledger_repayments");
+		jdbc.update("delete from portal_identities where normalized_email like 'ledger-test-%'");
 		jdbc.update("delete from ledger_participants where adventurer_id is null");
 		jdbc.update("""
 			delete from ledger_participants where adventurer_id in (select id from adventurers where name like 'Compta %')
@@ -213,6 +220,7 @@ class LedgerIntegrationTests {
 			.andExpect(header().string("Cache-Control", "no-store"))
 			.andExpect(content().json("""
 				{
+				  "viewerParticipantId": null,
 				  "totalCents": 1000,
 				  "balances": [
 				    {"participantId": "%1$s", "name": "Aline des Brumes", "paidCents": 1000, "owedCents": 0, "balanceCents": 1000},
@@ -222,12 +230,110 @@ class LedgerIntegrationTests {
 				    "from": {"participantId": "%2$s", "name": "Malo Fer-de-Clef"},
 				    "to": {"participantId": "%1$s", "name": "Aline des Brumes"},
 				    "amountCents": 1000
-				  }]
+				  }],
+				  "pendingRepayments": []
 				}
 				""".formatted(aline, malo), JsonCompareMode.STRICT));
 		mvc.perform(get("/api/ledger/summary")).andExpect(status().isUnauthorized());
 		mvc.perform(get("/api/admin/ledger").with(user("invite@example.invalid").roles("USER")))
 			.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void keepsBalancesUntouchedUntilADeclaredRepaymentIsAccepted() throws Exception {
+		maloOwesAline(5000);
+		var debtor = adventurerUser("Malo Fer-de-Clef");
+
+		mvc.perform(get("/api/ledger/summary").with(debtor))
+			.andExpect(jsonPath("$.viewerParticipantId").value(malo));
+		declare(debtor, aline, 5000)
+			.andExpect(status().isOk())
+			.andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(jsonPath("$.transfers[0].amountCents").value(5000))
+			.andExpect(jsonPath("$.pendingRepayments[0].from.participantId").value(malo))
+			.andExpect(jsonPath("$.pendingRepayments[0].to.participantId").value(aline))
+			.andExpect(jsonPath("$.pendingRepayments[0].amountCents").value(5000));
+		declare(debtor, aline, 5000).andExpect(status().isConflict());
+		// La meme somme ne doit pas pouvoir etre inscrite a la main en plus de la declaration.
+		write(post("/api/admin/ledger/settlements"), settlement(malo, aline, "5000", "2026-12-30"))
+			.andExpect(status().isConflict());
+
+		var acceptance = "/api/admin/ledger/repayments/" + onlyId("ledger_repayments") + "/acceptance";
+		write(post(acceptance), null)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pendingRepayments", empty()))
+			.andExpect(jsonPath("$.transfers", empty()))
+			.andExpect(jsonPath("$.settlements", hasSize(1)))
+			.andExpect(jsonPath("$.settlements[0].amountCents").value(5000));
+		write(post(acceptance), null).andExpect(status().isNotFound());
+		assertThat(jdbc.queryForObject("select count(*) from ledger_settlements", Long.class)).isEqualTo(1);
+	}
+
+	@Test
+	void leavesTheDebtWhenADeclaredRepaymentIsRejected() throws Exception {
+		maloOwesAline(5000);
+		var debtor = adventurerUser("Malo Fer-de-Clef");
+		declare(debtor, aline, 5000).andExpect(status().isOk());
+
+		write(delete("/api/admin/ledger/repayments/" + onlyId("ledger_repayments")), null)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pendingRepayments", empty()))
+			.andExpect(jsonPath("$.settlements", empty()))
+			.andExpect(jsonPath("$.transfers[0].amountCents").value(5000));
+		declare(debtor, aline, 5000).andExpect(status().isOk());
+	}
+
+	@Test
+	void letsOnlyTheDebtorDeclareWhatIsActuallyDue() throws Exception {
+		maloOwesAline(5000);
+		var debtor = adventurerUser("Malo Fer-de-Clef");
+
+		declare(debtor, aline, 4999).andExpect(status().isConflict());
+		declare(debtor, guide, 5000).andExpect(status().isConflict());
+		declare(debtor, UNKNOWN, 5000).andExpect(status().isConflict());
+		declare(adventurerUser("Aline des Brumes"), aline, 5000).andExpect(status().isConflict());
+		declare(user("invite@example.invalid").roles("USER"), aline, 5000).andExpect(status().isForbidden());
+		mvc.perform(post("/api/ledger/repayments").with(debtor).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"to\": \"%s\", \"amountCents\": 5000}".formatted(aline))).andExpect(status().isForbidden());
+		assertThat(jdbc.queryForObject("select count(*) from ledger_repayments", Long.class)).isZero();
+	}
+
+	/** La depense disparue, la declaration doit rester traitable et retenir le participant. */
+	@Test
+	void keepsAParticipantWhileADeclarationNamesThem() throws Exception {
+		write(post("/api/admin/ledger/expenses"), expense("Essence", 5000, guide, "AMOUNTS", split(malo, null, 5000)))
+			.andExpect(status().isOk());
+		declare(adventurerUser("Malo Fer-de-Clef"), guide, 5000).andExpect(status().isOk());
+		write(delete("/api/admin/ledger/expenses/" + onlyId("ledger_expenses")), null)
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.participants[3].removable").value(false));
+
+		write(delete("/api/admin/ledger/participants/" + guide), null).andExpect(status().isConflict());
+		write(delete("/api/admin/ledger/repayments/" + onlyId("ledger_repayments")), null).andExpect(status().isOk());
+		write(delete("/api/admin/ledger/participants/" + guide), null).andExpect(status().isOk());
+	}
+
+	private void maloOwesAline(long amount) throws Exception {
+		write(post("/api/admin/ledger/expenses"), expense("Essence", amount, aline, "AMOUNTS", split(malo, null, amount)))
+			.andExpect(status().isOk());
+	}
+
+	private ResultActions declare(RequestPostProcessor who, String to, long amount) throws Exception {
+		return mvc.perform(post("/api/ledger/repayments").with(who).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"to\": \"%s\", \"amountCents\": %d}".formatted(to, amount)));
+	}
+
+	private RequestPostProcessor adventurerUser(String name) {
+		var id = UUID.randomUUID();
+		var email = "ledger-test-" + id + "@example.invalid";
+		jdbc.update("""
+			insert into portal_identities(
+				id, cloudflare_subject, normalized_email, access_mode, adventurer_id, selected_at, created_at, updated_at
+			)
+			select ?, ?, ?, 'ADVENTURER', id, now(), now(), now() from adventurers where name = ?
+			""", id, "subject-" + id, email, name);
+		return authentication(new UsernamePasswordAuthenticationToken(
+			new CloudflareAccessPrincipal("subject-" + id, email), null, List.of(new SimpleGrantedAuthority("ROLE_USER"))));
 	}
 
 	@Test

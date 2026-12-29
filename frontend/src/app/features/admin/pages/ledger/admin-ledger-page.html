@@ -15,6 +15,50 @@
         <button type="button" class="start" (click)="reread()">Relire les comptes</button>
       }
       @if (ledger(); as current) {
+        <section class="area" aria-labelledby="admin-ledger-repayments-title">
+          <h2 id="admin-ledger-repayments-title">Remboursements à valider</h2>
+          <app-ledger-feedback [feedback]="feedbackFor('repayments')" />
+          @if (current.pendingRepayments.length > 0) {
+            <ul class="entries">
+              @for (repayment of current.pendingRepayments; track repayment.id) {
+                <li>
+                  <p>
+                    {{ describeRepayment(repayment) }}, d'après sa déclaration du
+                    {{ formatDay(repayment.declaredOn) }}.
+                  </p>
+                  @if (!isStillDue(repayment, current.transfers)) {
+                    <p>
+                      <strong>À vérifier :</strong> les comptes ont changé depuis, ce montant n'est plus
+                      celui qui reste à rembourser.
+                    </p>
+                  }
+                  <div class="button-row">
+                    <button
+                      type="button"
+                      [disabled]="locked()"
+                      [attr.aria-label]="'Valider : ' + describeRepayment(repayment)"
+                      (click)="askRepaymentAcceptance(repayment, $event)"
+                    >
+                      Valider
+                    </button>
+                    <button
+                      type="button"
+                      class="danger"
+                      [disabled]="locked()"
+                      [attr.aria-label]="'Refuser : ' + describeRepayment(repayment)"
+                      (click)="askRepaymentRejection(repayment, $event)"
+                    >
+                      Refuser
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="empty-state">Aucun remboursement signalé.</p>
+          }
+        </section>
+
         <section class="area" aria-labelledby="admin-ledger-transfers-title">
           <h2 id="admin-ledger-transfers-title">Remboursements à faire</h2>
           <app-ledger-feedback [feedback]="feedbackFor('transfers')" />
@@ -23,14 +67,18 @@
               @for (transfer of current.transfers; track $index) {
                 <li class="transfer">
                   <span>{{ describeTransfer(transfer) }}</span>
-                  <button
-                    type="button"
-                    [disabled]="locked()"
-                    [attr.aria-label]="'Marquer comme remboursé : ' + describeTransfer(transfer)"
-                    (click)="askTransferSettlement(transfer, $event)"
-                  >
-                    Marquer comme remboursé
-                  </button>
+                  @if (pendingRepaymentFor(transfer, current.pendingRepayments)) {
+                    <em>Remboursement signalé, à valider ci-dessus</em>
+                  } @else {
+                    <button
+                      type="button"
+                      [disabled]="locked()"
+                      [attr.aria-label]="'Marquer comme remboursé : ' + describeTransfer(transfer)"
+                      (click)="askTransferSettlement(transfer, $event)"
+                    >
+                      Marquer comme remboursé
+                    </button>
+                  }
                 </li>
               }
             </ul>
