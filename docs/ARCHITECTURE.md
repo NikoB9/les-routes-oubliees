@@ -730,3 +730,28 @@ Tables : `ledger_participants`, `ledger_expenses`, `ledger_expense_splits`, `led
 * Avant d'inscrire un remboursement proposé, la page relit les comptes et renonce s'il n'est plus dû. Deux confirmations à la même fraction de seconde restent possibles ; la suppression corrige ce cas.
 
 `GET /api/ledger/summary` exige `ROLE_USER`. Il vit hors de `/api/public`, car ce préfixe désigne les contenus éditoriaux copiés hors ligne. Les comptes sont exclus du snapshot, d'IndexedDB et des `dataGroups` du service worker, et servis en `no-store`.
+
+## Addendum 2026-12-30 - Remboursements signalés et vue à la place d'un autre
+
+### Remboursements signalés
+
+`ledger_repayments` contient les signalements en attente, un au plus par débiteur et créancier. Une ligne traitée est supprimée ; l'audit garde la trace.
+
+* Le débiteur est déduit de l'identité portail, jamais de la requête, et le montant doit être celui d'un transfert proposé.
+* La validation supprime le signalement et inscrit le remboursement dans la même transaction. Deux validations simultanées n'inscrivent donc qu'un remboursement.
+* Tant qu'un signalement attend, une écriture manuelle entre les mêmes personnes reçoit `409`.
+
+### Vue à la place d'un autre
+
+Le navigateur envoie `X-LRO-View-As`, qui contient un identifiant technique. `ViewAsFilter` s'exécute après la validation du JWT :
+
+1. il vérifie en base que le compte **réellement authentifié** est administrateur général actif ;
+2. il lit l'adresse et les droits de la personne visée ;
+3. il remplace l'identité de la requête, en gardant l'adresse réelle dans `CloudflareAccessPrincipal.impersonatedBy`.
+
+* **L'en-tête n'accorde rien.** Sans JWT d'administrateur général, il provoque un refus. L'adresse vient de la base, pas de l'en-tête.
+* **Aucun repli silencieux.** Un en-tête refusé donne `403` avec le code `view-as-refused`. Continuer sous le vrai compte ferait écrire sous un autre nom que celui affiché.
+* **En-tête plutôt que cookie.** Un cookie vaudrait pour tous les onglets : une page ouverte avant l'essai agirait à la place d'un autre sans l'afficher. Le choix vit dans `sessionStorage`, sans aucun jeton, et disparaît avec l'onglet.
+* **Audit central.** `AuditService` lit lui-même l'adresse réelle, inscrite dans `audit_logs.impersonated_by`. Aucun appelant ne peut l'oublier. Les colonnes `created_by` et `updated_by` portent la personne visée.
+* Les chargements directs du navigateur (images, documents ouverts dans un nouvel onglet, flux SSE) ne portent pas d'en-tête et restent ceux du vrai compte. Le Radar utilise son sondage de secours pendant l'essai.
+* Un administrateur jamais venu sur le portail reçoit une identité portail lors de l'essai. Elle lui revient à sa première vraie visite, par le rattachement existant sur l'adresse.

@@ -450,6 +450,8 @@ Exigences communes :
 
 Dérogation motivée : le dialogue de **choix du reflet** est obligatoire. Aucun bouton de fermeture n'est proposé et la fermeture par `Échap` est refusée, car aucune suite du parcours n'est possible sans identité choisie. Le dialogue de **confirmation**, lui, est refermable par `Échap` et par son bouton « Annuler », qui restitue le focus au bouton de choix d'origine.
 
+Lorsqu'un administrateur général voit l'application à la place d'un autre, ce dialogue propose aussi « Revenir à mon compte » : il rend inerte le bandeau qui porte normalement cette sortie.
+
 Référence : https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/
 
 ### Reconnexion Cloudflare Access

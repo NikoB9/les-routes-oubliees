@@ -482,6 +482,8 @@ Règles non négociables :
 * tout contrôleur `/api/admin/**` déclare sa section avec `@RequiresAdminSection` ; sans annotation, il est réservé aux administrateurs généraux ;
 * la gestion des administrateurs n'est jamais délégable à un administrateur limité ;
 * l’adresse email provient du jeton validé, jamais d’un en-tête non signé ;
+* `X-LRO-View-As` désigne une personne sans rien accorder : il n’est honoré que pour un administrateur général actif, relu en base à chaque requête, et l’audit garde les deux adresses ;
+* une nouvelle écriture lancée hors de `HttpClient` doit porter cet en-tête ou être désactivée pendant la vue à la place d’un autre ;
 * l’adresse doit figurer dans l’allowlist active ;
 * les contrôles ne doivent jamais reposer uniquement sur Angular ;
 * aucune authentification locale par mot de passe ;

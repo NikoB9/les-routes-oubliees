@@ -1093,3 +1093,21 @@ Règles :
 * l’application n’effectue aucun paiement : elle tient le compte.
 
 La navigation mobile comporte désormais cinq entrées : Accueil, Carte, Carnet, Radar et Comptes.
+
+## Addendum 2026-12-30 - Remboursements signalés et vue à la place d'un autre
+
+### Remboursement signalé
+
+* Dans les comptes, un aventurier qui doit de l'argent dispose d'un bouton « J'ai remboursé » sur ses propres dettes.
+* Signaler ne change aucun solde. La dette reste affichée avec la mention « en attente de validation », visible de tous.
+* Un administrateur de la compta valide, ce qui inscrit le remboursement, ou refuse, ce qui retire le signalement.
+* Un invité ou un participant ajouté à la main ne peut rien signaler : l'administrateur inscrit le remboursement lui-même.
+* Aucun message n'est envoyé. Les signalements apparaissent en tête de l'onglet Compta.
+
+### Voir comme un autre
+
+* Un administrateur général peut ouvrir l'application à la place de toute personne connue : administrateur, aventurier ou invité.
+* Il voit exactement les pages et les onglets de cette personne, dans un seul onglet du navigateur.
+* Il peut aussi agir. L'action est réelle, et l'audit garde les deux adresses.
+* Un bandeau permanent nomme la personne et permet de revenir à son compte.
+* Seule la position Radar ne peut pas être publiée à la place d'un autre : l'appareil donnerait la position de l'administrateur.
